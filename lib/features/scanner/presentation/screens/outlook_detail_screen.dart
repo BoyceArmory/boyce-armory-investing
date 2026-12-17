@@ -1,0 +1,417 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/models/ticker_outlook_model.dart';
+import '../../../../core/routing/route_paths.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/formatters.dart';
+import '../providers/outlook_providers.dart';
+import '../widgets/outlook_card.dart';
+
+/// Dec 17 2026: tap-through for an Outlook card. The 5 Ws of the current
+/// call, how often this ticker's reads were right, and its CALL/PUT alert
+/// history with outcomes.
+class OutlookDetailScreen extends ConsumerWidget {
+  const OutlookDetailScreen({super.key, required this.symbol});
+  final String symbol;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AsyncValue<TickerOutlook?> async = ref.watch(tickerOutlookProvider(symbol));
+    final AsyncValue<List<OutlookAlert>> alerts = ref.watch(outlookAlertsProvider(symbol));
+
+    return Scaffold(
+      backgroundColor: AppColors.obsidian,
+      appBar: AppBar(
+        backgroundColor: AppColors.obsidian,
+        foregroundColor: AppColors.textPrimary,
+        title: Text('$symbol outlook'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.canPop() ? context.pop() : context.go(RoutePaths.scanner),
+        ),
+      ),
+      body: async.when(
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.gold)),
+        error: (Object e, _) => _Message('Could not load the outlook.\n$e'),
+        data: (TickerOutlook? o) {
+          if (o == null) return const _Message('No outlook for this ticker yet.');
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+            children: <Widget>[
+              _Header(o: o),
+              const SizedBox(height: 10),
+              _StatusBanner(o: o),
+              const SizedBox(height: 14),
+              const _SectionTitle('THE CALL — 5 Ws'),
+              _FiveWs(o: o),
+              const SizedBox(height: 22),
+              const _SectionTitle('HOW OFTEN IT WAS RIGHT'),
+              _Accuracy(o: o),
+              const SizedBox(height: 22),
+              const _SectionTitle('ALERT HISTORY'),
+              alerts.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.gold)),
+                ),
+                error: (Object e, _) => _Muted('Could not load alerts: $e'),
+                data: (List<OutlookAlert> list) => list.isEmpty
+                    ? const _Muted('No CALL/PUT alerts on this ticker yet.')
+                    : Column(children: <Widget>[for (final OutlookAlert a in list) _AlertRow(a: a)]),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+String _time(DateTime? t) => t == null ? '—' : DateFormat('EEE h:mm a').format(t);
+String _px(double? v) => v == null ? '—' : Formatters.price(v);
+
+class _Header extends StatelessWidget {
+  const _Header({required this.o});
+  final TickerOutlook o;
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Text(o.symbol,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 28, fontWeight: FontWeight.w800)),
+        const SizedBox(width: 10),
+        Text(_px(o.price), style: const TextStyle(color: AppColors.textSecondary, fontSize: 18)),
+        const Spacer(),
+        Text(o.updatedAt == null ? 'waiting for first read' : 'updated ${Formatters.timeAgo(o.updatedAt!)}',
+            style: const TextStyle(color: AppColors.textTertiary, fontSize: 12)),
+      ],
+    );
+  }
+}
+
+class _FiveWs extends StatelessWidget {
+  const _FiveWs({required this.o});
+  final TickerOutlook o;
+
+  String _read(String label, OutlookRead r) {
+    if (!o.hasRead) return '$label: waiting for the first 30-minute read';
+    if (r.bias == OutlookBias.neutral) return '$label: NEUTRAL — no call (score ${r.score})';
+    return '$label: ${r.bias.word} → ${r.bias.side} (score ${r.score > 0 ? '+' : ''}${r.score})';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<String, double?> lv = o.levels;
+    final List<OutlookEvent> events = o.events;
+    return _Panel(children: <Widget>[
+      _W('Who', o.symbol),
+      _W(
+        'What',
+        '${_read('Day', o.day)}\n${_read('Week', o.week)}\n'
+            'Timeframes: ${<String>['5', '15', '30'].map((String tf) => '${tf}m ${o.tfs[tf]?.bias.word ?? '—'}').join(' · ')}'
+            '${o.weakening ? '\n5m and 15m have turned against the day call (weakening)' : ''}',
+      ),
+      _W(
+        'When',
+        'Day call since ${_time(o.day.since)} at ${_px(o.day.callPrice)}\n'
+            'Week call since ${_time(o.week.since)} at ${_px(o.week.callPrice)}\n'
+            'Day call re-checked every 30 minutes; 5m and 15m reads in between'
+            '${o.earningsDate == null ? '' : '\nNext earnings: ${o.earningsDate}${o.earningsInDays == null ? '' : ' (in ${o.earningsInDays} days)'}'}',
+      ),
+      _W(
+        'Where',
+        'VWAP ${_px(lv['vwap'])} · Today\'s open ${_px(lv['dayOpen'])}\n'
+            'Yesterday: close ${_px(lv['prevClose'])}, high ${_px(lv['pdh'])}, low ${_px(lv['pdl'])}\n'
+            'Opening range ${_px(lv['orLow'])} – ${_px(lv['orHigh'])} · Week open ${_px(lv['weekOpen'])}',
+      ),
+      _W(
+        'Why',
+        <String>[
+          if (o.day.why.isNotEmpty) 'Day: ${o.day.why}',
+          if (o.week.why.isNotEmpty) 'Week: ${o.week.why}',
+          if (o.rs != null || o.rvol != null || o.vix != null)
+            'Context: ${<String>[
+              if (o.rs != null) '${o.rs! >= 0 ? '+' : ''}${o.rs!.toStringAsFixed(2)}% vs SPY today',
+              if (o.rvol != null) 'volume ${o.rvol!.toStringAsFixed(1)}x normal',
+              if (o.vix != null) 'VIX ${o.vix!.toStringAsFixed(1)}',
+            ].join(', ')}',
+          if (o.earningsSoon) 'Earnings soon: reads are less reliable around earnings',
+          if (events.isNotEmpty)
+            'Today: ${events.map((OutlookEvent e) => '${e.label} on ${e.tf}m (${e.at == null ? '' : DateFormat('h:mm a').format(e.at!)})').join(', ')}',
+        ].join('\n').ifEmpty('No read yet'),
+        last: true,
+      ),
+    ]);
+  }
+}
+
+extension on String {
+  String ifEmpty(String fallback) => isEmpty ? fallback : this;
+}
+
+class _Accuracy extends StatelessWidget {
+  const _Accuracy({required this.o});
+  final TickerOutlook o;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<DayRecord> days = o.recentDays.reversed.toList();
+    return _Panel(children: <Widget>[
+      const _Row3('', 'Right', 'Always UP'),
+      _Row3('Day call, last 20 days', o.dayRecent.label, o.dayRecent.baseLabel),
+      _Row3('Day call, all time', o.headline.label, o.headline.baseLabel),
+      _Row3('Week call, last 12 weeks', o.weekRecent.label, o.weekRecent.baseLabel),
+      for (final String tf in <String>['30', '15', '5'])
+        if (o.intraday[tf] != null)
+          _Row3('${tf}m reads, ${tf == '5' ? '30' : '60'} min later', o.intraday[tf]!.label, o.intraday[tf]!.baseLabel),
+      const SizedBox(height: 8),
+      const Text(
+        'Day call = the 10:00 ET read, right if the stock closed on its side of the price at 10:00. '
+        '"Always UP" is what calling UP every time would have scored on the same reads: '
+        'the outlook only adds value when it beats that number. Neutral reads are not scored.',
+        style: TextStyle(color: AppColors.textTertiary, fontSize: 11, height: 1.35),
+      ),
+      if (days.isNotEmpty) ...<Widget>[
+        const SizedBox(height: 12),
+        for (final DayRecord d in days) _DayRow(d: d),
+      ],
+    ]);
+  }
+}
+
+class _Row3 extends StatelessWidget {
+  const _Row3(this.label, this.a, this.b);
+  final String label;
+  final String a;
+  final String b;
+  @override
+  Widget build(BuildContext context) {
+    final bool head = label.isEmpty;
+    final TextStyle st = TextStyle(
+      color: head ? AppColors.textTertiary : AppColors.textPrimary,
+      fontSize: head ? 10 : 12,
+      fontWeight: head ? FontWeight.w800 : FontWeight.w700,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: <Widget>[
+        Expanded(
+          child: Text(label,
+              style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+        ),
+        SizedBox(width: 92, child: Text(a, textAlign: TextAlign.right, style: st)),
+        SizedBox(
+          width: 92,
+          child: Text(b,
+              textAlign: TextAlign.right,
+              style: st.copyWith(color: head ? AppColors.textTertiary : AppColors.textSecondary)),
+        ),
+      ]),
+    );
+  }
+}
+
+class _DayRow extends StatelessWidget {
+  const _DayRow({required this.d});
+  final DayRecord d;
+  @override
+  Widget build(BuildContext context) {
+    final DateTime? date = DateTime.tryParse(d.key);
+    final OutlookBias? call = d.call;
+    final String result = d.hit == null ? 'no call' : (d.hit! ? 'Right' : 'Wrong');
+    final Color rc = d.hit == null ? AppColors.textTertiary : (d.hit! ? AppColors.bullish : AppColors.bearish);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: <Widget>[
+        SizedBox(
+          width: 70,
+          child: Text(date == null ? d.key : DateFormat('EEE M/d').format(date),
+              style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+        ),
+        SizedBox(
+          width: 60,
+          child: Text(call == null ? '—' : call.side,
+              style: TextStyle(
+                  color: call == null ? AppColors.textTertiary : OutlookCard.biasColor(call),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800)),
+        ),
+        SizedBox(
+          width: 50,
+          child: Text(result, style: TextStyle(color: rc, fontSize: 12, fontWeight: FontWeight.w700)),
+        ),
+        Expanded(
+          child: Text(
+            d.total == 0 ? '' : '30m reads ${d.hits} of ${d.total}',
+            textAlign: TextAlign.right,
+            style: const TextStyle(color: AppColors.textTertiary, fontSize: 11),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Clear warning when the card is not getting data.
+class _StatusBanner extends ConsumerWidget {
+  const _StatusBanner({required this.o});
+  final TickerOutlook o;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final DateTime now = ref.watch(outlookClockProvider).asData?.value ?? DateTime.now();
+    final List<TickerOutlook> all = ref.watch(tickerOutlooksProvider).asData?.value ?? <TickerOutlook>[o];
+    final OutlookStatus st = outlookStatus(o, all, now);
+    if (st == OutlookStatus.live) {
+      return const Align(alignment: Alignment.centerLeft, child: StatusBadge(status: OutlookStatus.live));
+    }
+    if (st == OutlookStatus.marketClosed) {
+      return Text(
+        '${marketClosedLabel(now)} · showing the last read',
+        style: const TextStyle(color: AppColors.textTertiary, fontSize: 12, fontWeight: FontWeight.w700),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.bearish.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.bearish),
+      ),
+      child: Text(
+        o.mainReadAt == null
+            ? 'NOT UPDATING: this card has not received any data yet, so it is not working.'
+            : 'NOT UPDATING: no new data since ${DateFormat('h:mm a').format(o.mainReadAt!)}. '
+                'This card is not working right now. The call below is old; do not trade from it.',
+        style: const TextStyle(color: AppColors.bearish, fontSize: 13, fontWeight: FontWeight.w700, height: 1.35),
+      ),
+    );
+  }
+}
+
+class _AlertRow extends StatelessWidget {
+  const _AlertRow({required this.a});
+  final OutlookAlert a;
+  @override
+  Widget build(BuildContext context) {
+    final Color side = a.isCall ? AppColors.bullish : AppColors.bearish;
+    final double? r = a.rMultiple;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.graphite,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.steel),
+      ),
+      child: Row(children: <Widget>[
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+            Text('${a.side} · ${a.lengthLabel} · ${a.strategyLabel}',
+                style: TextStyle(color: side, fontSize: 13, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text(
+              '${a.at == null ? '' : '${DateFormat('MMM d, h:mm a').format(a.at!)} · '}'
+              'entry ${_px(a.entry)} · stop ${_px(a.stop)} · target ${_px(a.target)}',
+              style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                a.pushed == null
+                    ? 'push: waiting for result'
+                    : a.pushed!
+                        ? 'pushed to phones'
+                        : 'not pushed${a.pushReason == null || a.pushReason!.isEmpty ? '' : ' (${a.pushReason})'}',
+                style: const TextStyle(color: AppColors.textTertiary, fontSize: 10),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          !a.closed || r == null ? 'Open' : '${r >= 0 ? '+' : ''}${r.toStringAsFixed(1)}R',
+          style: TextStyle(
+            color: !a.closed || r == null ? AppColors.gold : (r >= 0 ? AppColors.bullish : AppColors.bearish),
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.graphite,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.steel),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      );
+}
+
+class _W extends StatelessWidget {
+  const _W(this.label, this.text, {this.last = false});
+  final String label;
+  final String text;
+  final bool last;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(bottom: last ? 0 : 12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+          SizedBox(
+            width: 56,
+            child: Text(label.toUpperCase(),
+                style: const TextStyle(
+                    color: AppColors.gold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+          ),
+          Expanded(
+            child: Text(text,
+                style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, height: 1.35)),
+          ),
+        ]),
+      );
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text,
+            style: const TextStyle(
+                color: AppColors.textTertiary, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
+      );
+}
+
+class _Muted extends StatelessWidget {
+  const _Muted(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, style: const TextStyle(color: AppColors.textTertiary, fontSize: 13));
+}
+
+class _Message extends StatelessWidget {
+  const _Message(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSecondary)),
+        ),
+      );
+}
+

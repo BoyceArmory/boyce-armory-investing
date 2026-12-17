@@ -31,6 +31,7 @@ import '../../features/performance/presentation/screens/performance_screen.dart'
 import '../../features/performance/presentation/screens/scanner_track_record_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/scanner/presentation/screens/scanner_detail_screen.dart';
+import '../../features/scanner/presentation/screens/outlook_detail_screen.dart';
 import '../../features/scanner/presentation/screens/scanner_screen.dart';
 import '../../features/trades/presentation/screens/trades_screen.dart';
 import '../../shared/layouts/app_shell.dart';
@@ -133,6 +134,12 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         name: RoutePaths.scannerDetailName,
         builder: (BuildContext c, GoRouterState s) =>
             ScannerDetailScreen(scannerId: s.pathParameters['scannerId']!),
+      ),
+      GoRoute(
+        path: RoutePaths.outlookDetail,
+        name: RoutePaths.outlookDetailName,
+        builder: (BuildContext c, GoRouterState s) =>
+            OutlookDetailScreen(symbol: s.pathParameters['symbol']!),
       ),
 
       // Lesson section + lesson detail (full-screen).

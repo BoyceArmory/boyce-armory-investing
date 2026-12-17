@@ -73,6 +73,11 @@ class RoutePaths {
   static const String scannerDetail = '/scanner/:scannerId';
   static String scannerDetailFor(String id) => '/scanner/$id';
 
+  /// Dec 2026: per-ticker Outlook card detail (5 Ws + history).
+  static const String outlookDetailName = 'outlook-detail';
+  static const String outlookDetail = '/outlook/:symbol';
+  static String outlookDetailFor(String symbol) => '/outlook/$symbol';
+
   // Admin
   static const String adminDashboard = '/admin';
   /// Admin notifications inbox — list of every admin_event (new signups,

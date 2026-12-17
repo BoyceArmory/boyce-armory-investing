@@ -222,6 +222,43 @@ service cloud.firestore {
     match /discord_queue/{id} { allow read, write: if isAdmin(); }
     match /admin_logs/{id}    { allow read, write: if isAdmin(); }
 
+    // -------------- outlook cards (Dec 17 2026) --------------
+    // Per-ticker live UP/DOWN outlook written by the backend (admin SDK).
+    // Admins always see them; premium users only once an admin flips
+    // system_config/outlook.visibility to "all" from the Scanner tab.
+    function outlookOpen() {
+      return exists(/databases/$(database)/documents/system_config/outlook) &&
+        get(/databases/$(database)/documents/system_config/outlook).data.visibility == 'all';
+    }
+    function canReadOutlook() {
+      return isAdmin() || (isPremium() && outlookOpen());
+    }
+    match /ticker_outlooks/{symbol} {
+      allow read: if canReadOutlook();
+      allow write: if false;
+      match /alerts/{id} {
+        allow read: if canReadOutlook();
+        allow write: if false;
+      }
+    }
+    match /outlook_days/{id}  { allow read: if canReadOutlook(); allow write: if false; }
+    match /outlook_weeks/{id} { allow read: if canReadOutlook(); allow write: if false; }
+    match /system_config/outlook {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['visibility', 'updatedAt', 'updatedBy']) &&
+        request.resource.data.visibility in ['admin', 'all'];
+    }
+
+    // Admin-edited scanner watchlist (Dec 2026); the backend listens to it.
+    match /system_config/watchlist {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['symbols', 'updatedAt', 'updatedBy']) &&
+        request.resource.data.symbols is list &&
+        request.resource.data.symbols.size() <= 60;
+    }
+
     // Deny-by-default for anything else.
     match /{document=**} {
       allow read, write: if false;

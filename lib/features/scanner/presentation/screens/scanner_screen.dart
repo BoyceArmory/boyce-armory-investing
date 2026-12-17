@@ -13,7 +13,10 @@ import '../../../../shared/widgets/error_state.dart';
 import '../../../../shared/widgets/premium_gate.dart';
 import '../../../../shared/widgets/responsive_container.dart';
 import '../../../../shared/widgets/snooze_indicator_strip.dart';
+import '../../../../core/models/ticker_outlook_model.dart';
+import '../providers/outlook_providers.dart';
 import '../providers/scanner_providers.dart';
+import '../widgets/outlook_card.dart';
 import '../widgets/scanner_alert_card.dart';
 import '../widgets/scanner_card_skeleton.dart';
 
@@ -152,6 +155,15 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
                   ),
                 ),
               ),
+            // Dec 2026: permanent per-ticker Outlook cards (live day/week
+            // UP/DOWN read + latest alert). Admins always; everyone once an
+            // admin flips the switch below.
+            if (isAdmin)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: _OutlookVisibilitySwitch(),
+              ),
+            const _OutlookStrip(),
             _ModeTabs(controller: _tabs, labels: _tabLabels),
             const SizedBox(height: 8),
             Expanded(
@@ -337,5 +349,266 @@ class _AdminToggle extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Market header (SPY, QQQ, VIX) + horizontal strip of Outlook cards, one
+/// per watchlist ticker, strongest first. Hidden for users who can't see
+/// the cards yet (admin-only mode) and before any data exists.
+class _OutlookStrip extends ConsumerWidget {
+  const _OutlookStrip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(canSeeOutlookProvider)) return const SizedBox.shrink();
+    final AsyncValue<List<TickerOutlook>> async = ref.watch(sortedOutlooksProvider);
+    final DateTime now = ref.watch(outlookClockProvider).asData?.value ?? DateTime.now();
+    return async.maybeWhen(
+      data: (List<TickerOutlook> list) {
+        if (list.isEmpty) return const SizedBox.shrink();
+        TickerOutlook? find(String s) {
+          for (final TickerOutlook o in list) {
+            if (o.symbol == s) return o;
+          }
+          return null;
+        }
+
+        final TickerOutlook? spy = find('SPY');
+        final TickerOutlook? qqq = find('QQQ');
+        final double? vix = spy?.vix ?? qqq?.vix ?? (list.first.vix);
+        final List<TickerOutlook> cards =
+            list.where((TickerOutlook o) => o.symbol != 'SPY' && o.symbol != 'QQQ').toList();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Row(
+                  children: <Widget>[
+                    for (final TickerOutlook? m in <TickerOutlook?>[spy, qqq])
+                      if (m != null)
+                        Expanded(
+                          child: _MarketTile(
+                            outlook: m,
+                            status: outlookStatus(m, list, now),
+                            onTap: () => context.push(RoutePaths.outlookDetailFor(m.symbol)),
+                          ),
+                        ),
+                    if (vix != null) _VixTile(vix: vix),
+                  ],
+                ),
+              ),
+              if (cards.isNotEmpty)
+                SizedBox(
+                  height: OutlookCard.height,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    itemCount: cards.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (BuildContext c, int i) => OutlookCard(
+                      outlook: cards[i],
+                      status: outlookStatus(cards[i], list, now),
+                      onTap: () => context.push(RoutePaths.outlookDetailFor(cards[i].symbol)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+      orElse: () => const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Compact SPY / QQQ tile for the market header.
+class _MarketTile extends StatelessWidget {
+  const _MarketTile({required this.outlook, required this.status, required this.onTap});
+  final TickerOutlook outlook;
+  final OutlookStatus status;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool down = status == OutlookStatus.notUpdating;
+    final Color c = down ? AppColors.bearish : OutlookCard.biasColor(outlook.day.bias);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: AppColors.graphite,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: c.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: <Widget>[
+                Text(outlook.symbol,
+                    style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w800)),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    down ? 'NOT UPDATING' : 'Day ${outlook.day.bias.word}',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                TimeframeDots(outlook: outlook),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VixTile extends StatelessWidget {
+  const _VixTile({required this.vix});
+  final double vix;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color c = vix >= 25 ? AppColors.bearish : vix >= 18 ? AppColors.warning : AppColors.bullish;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.graphite,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.withValues(alpha: 0.5)),
+      ),
+      child: Text('VIX ${vix.toStringAsFixed(1)}',
+          style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w800)),
+    );
+  }
+}
+
+/// Admin controls: who sees the Outlook cards, and which tickers are on
+/// the watchlist (system_config/watchlist, read live by the backend).
+class _OutlookVisibilitySwitch extends ConsumerWidget {
+  const _OutlookVisibilitySwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final String vis = ref.watch(outlookVisibilityProvider).asData?.value ?? 'admin';
+    final bool all = vis == 'all';
+    return Row(
+      children: <Widget>[
+        const Text(
+          'Outlook cards',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(width: 6),
+        TextButton(
+          onPressed: () => _editWatchlist(context, ref),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.gold,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: const Size(0, 32),
+          ),
+          child: const Text('Edit watchlist', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+        ),
+        const Spacer(),
+        Text(
+          all ? 'Everyone' : 'Admin only',
+          style: TextStyle(
+            color: all ? AppColors.gold : AppColors.textTertiary,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Switch(
+          value: all,
+          activeThumbColor: AppColors.gold,
+          onChanged: (bool v) async {
+            try {
+              await ref.read(outlookRepositoryProvider).setVisibility(
+                    v ? 'all' : 'admin',
+                    uid: ref.read(currentFirebaseUserProvider)?.uid,
+                  );
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Could not change visibility: $e')),
+                );
+              }
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  Future<void> _editWatchlist(BuildContext context, WidgetRef ref) async {
+    final List<String> saved = ref.read(outlookWatchlistProvider).asData?.value ?? const <String>[];
+    final List<String> current = saved.isNotEmpty
+        ? saved
+        : (ref.read(tickerOutlooksProvider).asData?.value ?? const <TickerOutlook>[])
+            .map((TickerOutlook o) => o.symbol)
+            .toList();
+    final TextEditingController ctl = TextEditingController(text: current.join(', '));
+    final String? result = await showDialog<String>(
+      context: context,
+      builder: (BuildContext c) => AlertDialog(
+        backgroundColor: AppColors.graphite,
+        title: const Text('Scanner watchlist', style: TextStyle(color: AppColors.textPrimary)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              'Tickers, comma separated, in display order. Alerts and outlook cards '
+              'follow this list within seconds. New tickers also need their '
+              'TradingView alerts created.',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctl,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.characters,
+              style: const TextStyle(color: AppColors.textPrimary),
+              decoration: const InputDecoration(hintText: 'SPY, AAPL, NFLX'),
+            ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, ctl.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    ctl.dispose();
+    if (result == null) return;
+    final List<String> symbols = result
+        .split(RegExp(r'[\s,]+'))
+        .map((String s) => s.trim().toUpperCase())
+        .where((String s) => RegExp(r'^[A-Z.\-]{1,10}$').hasMatch(s))
+        .toSet()
+        .toList();
+    try {
+      await ref.read(outlookRepositoryProvider).saveWatchlist(
+            symbols,
+            uid: ref.read(currentFirebaseUserProvider)?.uid,
+          );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Watchlist saved: ${symbols.length} tickers')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save the watchlist: $e')),
+        );
+      }
+    }
   }
 }
