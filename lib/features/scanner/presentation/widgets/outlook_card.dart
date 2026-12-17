@@ -7,8 +7,8 @@ import '../../../../core/utils/formatters.dart';
 
 /// Dec 17 2026: permanent per-ticker Outlook card.
 /// Top: ticker, price and a status badge (LIVE / NOT UPDATING / CLOSED).
-/// Middle: the live day + week call (UP -> CALL, DOWN -> PUT) beside the
-/// latest CALL/PUT alert. Then the 5m / 15m / 30m agreement dots and any
+/// Middle: the live day + week trend (UP / DOWN, a description of what the
+/// stock is doing now, not a forecast) beside the latest CALL/PUT alert. Then the 5m / 15m / 30m agreement dots and any
 /// warning chips. Bottom: how often the 10:00 day call was right, next to
 /// what "always UP" would have scored on the same days.
 class OutlookCard extends StatelessWidget {
@@ -109,7 +109,7 @@ class OutlookCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Eyebrow(live ? 'OUTLOOK' : 'LAST OUTLOOK'),
+                          Eyebrow(live ? 'TREND NOW' : 'LAST TREND'),
                           const SizedBox(height: 4),
                           _ReadRow(label: 'Day', read: o.day, has: o.hasRead),
                           const SizedBox(height: 4),
@@ -185,11 +185,11 @@ class OutlookCard extends StatelessWidget {
     );
   }
 
-  /// "Day call right 12 of 18 (67%) · always UP 10 of 18"
+  /// "10am trend held 12 of 18 (67%) · always UP 10"
   static String accuracyLine(TickerOutlook o) {
     final Tally t = o.dayRecent;
-    if (t.total == 0) return 'Day call accuracy: no scored days yet';
-    return 'Day call right ${t.label} · always UP ${t.baseHits} of ${t.total}';
+    if (t.total == 0) return '10am trend held to close: no scored days yet';
+    return '10am trend held ${t.label} · always UP ${t.baseHits}';
   }
 }
 
@@ -297,7 +297,7 @@ class _ReadRow extends StatelessWidget {
         const SizedBox(width: 3),
         Flexible(
           child: Text(
-            has ? read.bias.side : '—',
+            has ? read.bias.word : '—',
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: c, fontSize: 13, fontWeight: FontWeight.w800),
           ),

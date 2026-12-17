@@ -27,7 +27,7 @@ class OutlookDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: AppColors.obsidian,
         foregroundColor: AppColors.textPrimary,
-        title: Text('$symbol outlook'),
+        title: Text('$symbol trend'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.canPop() ? context.pop() : context.go(RoutePaths.scanner),
@@ -45,10 +45,10 @@ class OutlookDetailScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               _StatusBanner(o: o),
               const SizedBox(height: 14),
-              const _SectionTitle('THE CALL — 5 Ws'),
+              const _SectionTitle('THE TREND NOW — 5 Ws'),
               _FiveWs(o: o),
               const SizedBox(height: 22),
-              const _SectionTitle('HOW OFTEN IT WAS RIGHT'),
+              const _SectionTitle('DID THE TREND HOLD?'),
               _Accuracy(o: o),
               const SizedBox(height: 22),
               const _SectionTitle('ALERT HISTORY'),
@@ -98,8 +98,8 @@ class _FiveWs extends StatelessWidget {
 
   String _read(String label, OutlookRead r) {
     if (!o.hasRead) return '$label: waiting for the first 30-minute read';
-    if (r.bias == OutlookBias.neutral) return '$label: NEUTRAL — no call (score ${r.score})';
-    return '$label: ${r.bias.word} → ${r.bias.side} (score ${r.score > 0 ? '+' : ''}${r.score})';
+    if (r.bias == OutlookBias.neutral) return '$label: NEUTRAL, no clear trend (score ${r.score})';
+    return '$label: trending ${r.bias.word} (score ${r.score > 0 ? '+' : ''}${r.score})';
   }
 
   @override
@@ -112,13 +112,13 @@ class _FiveWs extends StatelessWidget {
         'What',
         '${_read('Day', o.day)}\n${_read('Week', o.week)}\n'
             'Timeframes: ${<String>['5', '15', '30'].map((String tf) => '${tf}m ${o.tfs[tf]?.bias.word ?? '—'}').join(' · ')}'
-            '${o.weakening ? '\n5m and 15m have turned against the day call (weakening)' : ''}',
+            '${o.weakening ? '\n5m and 15m have turned against the day trend (weakening)' : ''}',
       ),
       _W(
         'When',
-        'Day call since ${_time(o.day.since)} at ${_px(o.day.callPrice)}\n'
-            'Week call since ${_time(o.week.since)} at ${_px(o.week.callPrice)}\n'
-            'Day call re-checked every 30 minutes; 5m and 15m reads in between'
+        'Day trend since ${_time(o.day.since)} at ${_px(o.day.callPrice)}\n'
+            'Week trend since ${_time(o.week.since)} at ${_px(o.week.callPrice)}\n'
+            'Re-checked every 30 minutes; 5m and 15m reads in between'
             '${o.earningsDate == null ? '' : '\nNext earnings: ${o.earningsDate}${o.earningsInDays == null ? '' : ' (in ${o.earningsInDays} days)'}'}',
       ),
       _W(
@@ -161,17 +161,18 @@ class _Accuracy extends StatelessWidget {
     final List<DayRecord> days = o.recentDays.reversed.toList();
     return _Panel(children: <Widget>[
       const _Row3('', 'Right', 'Always UP'),
-      _Row3('Day call, last 20 days', o.dayRecent.label, o.dayRecent.baseLabel),
-      _Row3('Day call, all time', o.headline.label, o.headline.baseLabel),
-      _Row3('Week call, last 12 weeks', o.weekRecent.label, o.weekRecent.baseLabel),
+      _Row3('10am trend, last 20 days', o.dayRecent.label, o.dayRecent.baseLabel),
+      _Row3('10am trend, all time', o.headline.label, o.headline.baseLabel),
+      _Row3('Week trend, last 12 weeks', o.weekRecent.label, o.weekRecent.baseLabel),
       for (final String tf in <String>['30', '15', '5'])
         if (o.intraday[tf] != null)
           _Row3('${tf}m reads, ${tf == '5' ? '30' : '60'} min later', o.intraday[tf]!.label, o.intraday[tf]!.baseLabel),
       const SizedBox(height: 8),
       const Text(
-        'Day call = the 10:00 ET read, right if the stock closed on its side of the price at 10:00. '
-        '"Always UP" is what calling UP every time would have scored on the same reads: '
-        'the outlook only adds value when it beats that number. Neutral reads are not scored.',
+        'The trend read describes what the stock is doing now; it is not a forecast. '
+        'This table checks whether it held: the 10:00 ET trend held if the stock closed on its side of the 10:00 price. '
+        '"Always UP" is the same check for assuming UP every day. Backtests (2020-2026) found the 10am trend '
+        'holds about as often as always UP, so treat it as context, not a signal. Neutral reads are not scored.',
         style: TextStyle(color: AppColors.textTertiary, fontSize: 11, height: 1.35),
       ),
       if (days.isNotEmpty) ...<Widget>[
@@ -233,7 +234,7 @@ class _DayRow extends StatelessWidget {
         ),
         SizedBox(
           width: 60,
-          child: Text(call == null ? '—' : call.side,
+          child: Text(call == null ? '—' : call.word,
               style: TextStyle(
                   color: call == null ? AppColors.textTertiary : OutlookCard.biasColor(call),
                   fontSize: 12,
@@ -285,7 +286,7 @@ class _StatusBanner extends ConsumerWidget {
         o.mainReadAt == null
             ? 'NOT UPDATING: this card has not received any data yet, so it is not working.'
             : 'NOT UPDATING: no new data since ${DateFormat('h:mm a').format(o.mainReadAt!)}. '
-                'This card is not working right now. The call below is old; do not trade from it.',
+                'This card is not working right now. The trend below is old; do not trade from it.',
         style: const TextStyle(color: AppColors.bearish, fontSize: 13, fontWeight: FontWeight.w700, height: 1.35),
       ),
     );
