@@ -24,7 +24,7 @@ final AutoDisposeStreamProviderFamily<double?, String> livePriceProvider =
 
   Future<void> tick() async {
     try {
-      final json = await apiClient.getJson('/market/quote/$symbol');
+      final json = await apiClient.getJson('/api/market/quote/$symbol');
       final raw = json['price'];
       final double? price = raw is num ? raw.toDouble() : null;
       if (!controller.isClosed) controller.add(price);
@@ -44,5 +44,38 @@ final AutoDisposeStreamProviderFamily<double?, String> livePriceProvider =
     controller.close();
   });
 
+  return controller.stream;
+});
+
+/// Dec 18 2026: price + day % move for the Scanner ticker cards.
+/// Same endpoint as [livePriceProvider], polled every 60 seconds (cards are
+/// many, so slower than the old single-symbol strip). autoDispose: only
+/// cards on screen poll. Emits null until the first answer and on failure.
+typedef LiveQuote = ({double price, double? changePct});
+
+final AutoDisposeStreamProviderFamily<LiveQuote?, String> liveQuoteProvider =
+    StreamProvider.autoDispose.family<LiveQuote?, String>((Ref ref, String symbol) {
+  final apiClient = ref.watch(apiClientProvider);
+  final controller = StreamController<LiveQuote?>();
+
+  Future<void> tick() async {
+    try {
+      final json = await apiClient.getJson('/api/market/quote/$symbol');
+      final Object? p = json['price'];
+      final Object? c = json['changePct'];
+      if (!controller.isClosed) {
+        controller.add(p is num ? (price: p.toDouble(), changePct: c is num ? c.toDouble() : null) : null);
+      }
+    } catch (_) {
+      if (!controller.isClosed) controller.add(null);
+    }
+  }
+
+  tick();
+  final timer = Timer.periodic(const Duration(seconds: 60), (_) => tick());
+  ref.onDispose(() {
+    timer.cancel();
+    controller.close();
+  });
   return controller.stream;
 });

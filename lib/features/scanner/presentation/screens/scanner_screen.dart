@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../../core/models/enums.dart';
-import '../../../../core/models/scanner_alert_model.dart';
+import '../../../../core/models/ticker_outlook_model.dart';
 import '../../../../core/providers/auth_state_provider.dart';
-import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/animations/fade_slide_in.dart';
 import '../../../../shared/widgets/empty_alert_card.dart';
@@ -13,19 +10,16 @@ import '../../../../shared/widgets/error_state.dart';
 import '../../../../shared/widgets/premium_gate.dart';
 import '../../../../shared/widgets/responsive_container.dart';
 import '../../../../shared/widgets/snooze_indicator_strip.dart';
-import '../../../../core/models/ticker_outlook_model.dart';
 import '../providers/outlook_providers.dart';
-import '../providers/scanner_providers.dart';
-import '../widgets/outlook_card.dart';
-import '../widgets/scanner_alert_card.dart';
 import '../widgets/scanner_card_skeleton.dart';
+import '../widgets/trend_ticker_card.dart';
 
-/// 4-tab scanner screen: All / Day / Swing / LEAPS. All three channels are
-/// TradingView-sourced (August 2026) — a Pine Script strategy posts a
-/// webhook per setup, the backend maps it straight into this same
-/// ScannerAlert shape by chart timeframe (intraday -> day, daily -> swing,
-/// weekly -> leaps). See backend/src/controllers/webhook.controller.ts and
-/// tradingview/boyce_armory_trend_pullback.pine.
+/// Dec 18 2026: the Scanner tab is one permanent card per watchlist ticker,
+/// in two tabs: Day (today's trend + the day direction call, graded by the
+/// close) and Swing (the week trend + the 10-day dip / squeeze calls). Cards
+/// use the bull / bear artwork and switch with the trend. Stock direction
+/// only; LEAPS and the old CALL/PUT alert feed are gone from this screen
+/// (alert detail pages still open from notifications).
 class ScannerScreen extends ConsumerStatefulWidget {
   const ScannerScreen({super.key});
 
@@ -33,30 +27,16 @@ class ScannerScreen extends ConsumerStatefulWidget {
   ConsumerState<ScannerScreen> createState() => _ScannerScreenState();
 }
 
-class _ScannerScreenState extends ConsumerState<ScannerScreen>
-    with SingleTickerProviderStateMixin {
+class _ScannerScreenState extends ConsumerState<ScannerScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabs;
-  bool _adminView = false;
 
-  /// Tab modes per index: All / Day / Swing / LEAPS.
-  static const List<ScannerMode?> _tabModes = <ScannerMode?>[
-    null,               // All
-    ScannerMode.day,
-    ScannerMode.swing,
-    ScannerMode.leaps,
-  ];
-
-  static const List<String> _tabLabels = <String>[
-    'All',
-    'Day',
-    'Swing',
-    'LEAPS',
-  ];
+  static const List<TrendMode> _modes = <TrendMode>[TrendMode.day, TrendMode.swing];
+  static const List<String> _labels = <String>['Day', 'Swing'];
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: _tabLabels.length, vsync: this);
+    _tabs = TabController(length: _labels.length, vsync: this);
     _tabs.addListener(() {
       if (mounted) setState(() {});
     });
@@ -68,58 +48,36 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
     super.dispose();
   }
 
-  AsyncValue<List<ScannerAlert>> _watchForCurrentTab() {
-    final int tabIndex = _tabs.index;
-    final ScannerMode? mode = _tabModes[tabIndex];
-    final bool useAdmin = _adminView && ref.read(isAdminProvider);
-
-    if (useAdmin) {
-      return mode == null
-          ? ref.watch(adminScannerResultsProvider)
-          : ref.watch(adminScannerResultsByModeProvider(mode));
+  /// Open calls first (newest first), then cards with a trend, then watchlist order.
+  List<TickerOutlook> _ordered(List<TickerOutlook> list, TrendMode mode) {
+    int score(TickerOutlook o) {
+      final DirectionCall? c = directionCallFor(o, mode);
+      if (c != null && c.isOpen) return 0;
+      return trendBiasFor(o, mode) == OutlookBias.neutral ? 2 : 1;
     }
-    return mode == null
-        ? ref.watch(publicScannerAlertsProvider)
-        : ref.watch(publicScannerAlertsByModeProvider(mode));
-  }
 
-  String _emptyEyebrowFor(ScannerMode? mode) {
-    if (mode == null) return 'NO ACTIVE SETUPS';
-    return switch (mode) {
-      ScannerMode.day => 'DAY CHANNEL QUIET',
-      ScannerMode.swing => 'SWING CHANNEL QUIET',
-      ScannerMode.leaps => 'LEAPS CHANNEL QUIET',
-    };
-  }
-
-  String _emptyTitleFor(ScannerMode? mode) {
-    if (mode == null) return 'No setups firing right now';
-    return switch (mode) {
-      ScannerMode.day => 'No day setups',
-      ScannerMode.swing => 'No swing setups',
-      ScannerMode.leaps => 'No LEAPS candidates',
-    };
-  }
-
-  String _emptyMessageFor(ScannerMode? mode) {
-    if (mode == null) {
-      return 'Setups call out here automatically as they fire on TradingView. Pull down to refresh, or check back during US market hours (9:30 AM – 4:00 PM ET).';
-    }
-    return switch (mode) {
-      ScannerMode.day =>
-        'Day setups call out intraday during market hours as the trend-pullback strategy fires on the 5–15 minute charts. Held same session.',
-      ScannerMode.swing =>
-        'Swing setups call out on the daily chart as the trend-pullback strategy fires. Held 1–10 days.',
-      ScannerMode.leaps =>
-        'LEAPS setups call out on the weekly chart — long-dated, multi-month trend continuation. Quiet by design.',
-    };
+    final List<TickerOutlook> out = List<TickerOutlook>.of(list)
+      ..sort((TickerOutlook a, TickerOutlook b) {
+        final int s = score(a).compareTo(score(b));
+        if (s != 0) return s;
+        if (score(a) == 0) {
+          final DateTime ta = directionCallFor(a, mode)?.at ?? DateTime(2000);
+          final DateTime tb = directionCallFor(b, mode)?.at ?? DateTime(2000);
+          final int t = tb.compareTo(ta);
+          if (t != 0) return t;
+        }
+        return a.rank.compareTo(b.rank);
+      });
+    return out;
   }
 
   @override
   Widget build(BuildContext context) {
     final bool isAdmin = ref.watch(isAdminProvider);
-    final AsyncValue<List<ScannerAlert>> async = _watchForCurrentTab();
-    final ScannerMode? mode = _tabModes[_tabs.index];
+    final bool canSee = ref.watch(canSeeOutlookProvider);
+    final TrendMode mode = _modes[_tabs.index];
+    final AsyncValue<List<TickerOutlook>> async = ref.watch(sortedOutlooksProvider);
+    final DateTime now = ref.watch(outlookClockProvider).asData?.value ?? DateTime.now();
 
     return Scaffold(
       backgroundColor: AppColors.obsidian,
@@ -127,133 +85,116 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen>
         bottom: false,
         child: ResponsiveContainer(
           child: Column(
-          children: <Widget>[
-            // Branded image header — replaces the old SectionHeader.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-              child: Image.asset(
-                'assets/buttons/scanner_button.png',
-                fit: BoxFit.contain,
-                width: double.infinity,
-              ),
-            ),
-            // Persistent snooze chip — same compact variant as Hot Trades.
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 6),
-              child: SnoozeIndicatorStrip(compact: true),
-            ),
-            // Admin Public/All toggle stays as its own row below the banner
-            // so the brand image isn't competing with controls.
-            if (isAdmin)
+            children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: _AdminToggle(
-                    adminView: _adminView,
-                    onChanged: (bool v) => setState(() => _adminView = v),
-                  ),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                child: Image.asset(
+                  'assets/buttons/scanner_button.png',
+                  fit: BoxFit.contain,
+                  width: double.infinity,
                 ),
               ),
-            // Dec 2026: permanent per-ticker Outlook cards (live day/week
-            // UP/DOWN read + latest alert). Admins always; everyone once an
-            // admin flips the switch below.
-            if (isAdmin)
               const Padding(
-                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: _OutlookVisibilitySwitch(),
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: SnoozeIndicatorStrip(compact: true),
               ),
-            const _OutlookStrip(),
-            _ModeTabs(controller: _tabs, labels: _tabLabels),
-            const SizedBox(height: 8),
-            Expanded(
-              child: PremiumGate(
-                featureName: 'Scanner',
-                description:
-                    'Live Day/Swing/LEAPS trade call-outs are a premium '
-                    'subscriber benefit. Upgrade to unlock the full scanner.',
-                child: RefreshIndicator(
-                color: AppColors.gold,
-                backgroundColor: AppColors.graphite,
-                onRefresh: () async {
-                  ref.invalidate(publicScannerAlertsProvider);
-                  ref.invalidate(adminScannerResultsProvider);
-                  for (final ScannerMode m in ScannerMode.values) {
-                    ref.invalidate(publicScannerAlertsByModeProvider(m));
-                    ref.invalidate(adminScannerResultsByModeProvider(m));
-                  }
-                },
-                child: async.when(
-                  loading: () => ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-                    itemCount: 4,
-                    separatorBuilder: (_, __) => const SizedBox(height: 14),
-                    itemBuilder: (_, __) => const ScannerCardSkeleton(),
-                  ),
-                  error: (Object e, _) => ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    children: <Widget>[
-                      SizedBox(
-                        height: MediaQuery.sizeOf(context).height * 0.6,
-                        child: ErrorState(
-                          message: 'Could not load scanner alerts.',
-                          details: e.toString(),
-                          onRetry: () => ref
-                              .invalidate(publicScannerAlertsProvider),
-                        ),
-                      ),
-                    ],
-                  ),
-                  data: (List<ScannerAlert> alerts) {
-                    if (alerts.isEmpty) {
-                      // Right-aligned dummy card that mirrors a real scanner
-                      // card layout. Tells the user *why* the page is empty
-                      // (market hours, scanner cadence) so an empty Scanner
-                      // tab never feels broken to a reviewer or new user.
-                      return ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-                        children: <Widget>[
-                          EmptyAlertCard(
-                            eyebrow: _emptyEyebrowFor(mode),
-                            title: _emptyTitleFor(mode),
-                            message: _emptyMessageFor(mode),
-                            icon: switch (mode) {
-                              ScannerMode.leaps =>
-                                Icons.calendar_month_outlined,
-                              ScannerMode.day => Icons.bolt_outlined,
-                              _ => Icons.radar_outlined,
+              if (isAdmin)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: _OutlookVisibilitySwitch(),
+                ),
+              _ModeTabs(controller: _tabs, labels: _labels),
+              const SizedBox(height: 8),
+              Expanded(
+                child: PremiumGate(
+                  featureName: 'Scanner',
+                  description: 'Live day and swing direction calls on every ticker are a premium '
+                      'subscriber benefit. Upgrade to unlock the full scanner.',
+                  child: !canSee
+                      ? ListView(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                          children: const <Widget>[
+                            EmptyAlertCard(
+                              eyebrow: 'COMING SOON',
+                              title: 'Ticker cards are on their way',
+                              message: 'Day and swing direction cards for every ticker on the watchlist '
+                                  'will appear here shortly.',
+                              icon: Icons.radar_outlined,
+                            ),
+                          ],
+                        )
+                      : RefreshIndicator(
+                          color: AppColors.gold,
+                          backgroundColor: AppColors.graphite,
+                          onRefresh: () async {
+                            ref.invalidate(tickerOutlooksProvider);
+                            ref.invalidate(outlookWatchlistProvider);
+                          },
+                          child: async.when(
+                            loading: () => ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                              itemCount: 4,
+                              separatorBuilder: (_, __) => const SizedBox(height: 14),
+                              itemBuilder: (_, __) => const ScannerCardSkeleton(),
+                            ),
+                            error: (Object e, _) => ListView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              children: <Widget>[
+                                SizedBox(
+                                  height: MediaQuery.sizeOf(context).height * 0.6,
+                                  child: ErrorState(
+                                    message: 'Could not load the ticker cards.',
+                                    details: e.toString(),
+                                    onRetry: () => ref.invalidate(tickerOutlooksProvider),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            data: (List<TickerOutlook> list) {
+                              final List<TickerOutlook> cards = _ordered(list, mode);
+                              return ListView.separated(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                                itemCount: cards.length + 1,
+                                separatorBuilder: (_, __) => const SizedBox(height: 14),
+                                itemBuilder: (BuildContext c, int i) {
+                                  if (i == 0) return _ModeNote(mode: mode);
+                                  final TickerOutlook o = cards[i - 1];
+                                  return FadeSlideIn(
+                                    delay: Duration(milliseconds: 30 * (i - 1).clamp(0, 10)),
+                                    child: TrendTickerCard(
+                                      outlook: o,
+                                      mode: mode,
+                                      status: outlookStatus(o, list, now),
+                                    ),
+                                  );
+                                },
+                              );
                             },
                           ),
-                        ],
-                      );
-                    }
-                    return ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                      itemCount: alerts.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 14),
-                      itemBuilder: (BuildContext c, int i) {
-                        final ScannerAlert a = alerts[i];
-                        return FadeSlideIn(
-                          delay: Duration(milliseconds: 30 * i),
-                          child: ScannerAlertCard(
-                            alert: a,
-                            onOpenDetail: () => context.go(
-                              RoutePaths.scannerDetailFor(a.id),
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
+                        ),
                 ),
               ),
-            ),
-          ],
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One line under the tabs saying what the cards in this tab mean.
+class _ModeNote extends StatelessWidget {
+  const _ModeNote({required this.mode});
+  final TrendMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      mode == TrendMode.day
+          ? 'Day: the trend right now and the day call, graded at the close. Calls fire at 10:00 AM ET on a big-volume open.'
+          : 'Swing: the week trend and the 10-day calls (dip in an uptrend, squeeze breakout), graded after 10 trading days.',
+      style: const TextStyle(color: AppColors.textTertiary, fontSize: 12, height: 1.35),
     );
   }
 }
@@ -286,206 +227,10 @@ class _ModeTabs extends StatelessWidget {
         dividerColor: Colors.transparent,
         labelColor: AppColors.gold,
         unselectedLabelColor: AppColors.textSecondary,
-        labelStyle: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.6,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.6,
-        ),
+        labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.6),
+        unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.6),
         tabs: <Widget>[for (final String l in labels) Tab(text: l)],
       ),
-    );
-  }
-}
-
-class _AdminToggle extends StatelessWidget {
-  const _AdminToggle({required this.adminView, required this.onChanged});
-  final bool adminView;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.graphite,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.steel),
-      ),
-      padding: const EdgeInsets.all(3),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          _segment('Public', !adminView, () => onChanged(false)),
-          _segment('All', adminView, () => onChanged(true)),
-        ],
-      ),
-    );
-  }
-
-  Widget _segment(String label, bool selected, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.gold.withValues(alpha: 0.16)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.4,
-            color: selected ? AppColors.gold : AppColors.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Market header (SPY, QQQ, VIX) + horizontal strip of Outlook cards, one
-/// per watchlist ticker, strongest first. Hidden for users who can't see
-/// the cards yet (admin-only mode) and before any data exists.
-class _OutlookStrip extends ConsumerWidget {
-  const _OutlookStrip();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(canSeeOutlookProvider)) return const SizedBox.shrink();
-    final AsyncValue<List<TickerOutlook>> async = ref.watch(sortedOutlooksProvider);
-    final DateTime now = ref.watch(outlookClockProvider).asData?.value ?? DateTime.now();
-    return async.maybeWhen(
-      data: (List<TickerOutlook> list) {
-        if (list.isEmpty) return const SizedBox.shrink();
-        TickerOutlook? find(String s) {
-          for (final TickerOutlook o in list) {
-            if (o.symbol == s) return o;
-          }
-          return null;
-        }
-
-        final TickerOutlook? spy = find('SPY');
-        final TickerOutlook? qqq = find('QQQ');
-        final double? vix = spy?.vix ?? qqq?.vix ?? (list.first.vix);
-        final List<TickerOutlook> cards =
-            list.where((TickerOutlook o) => o.symbol != 'SPY' && o.symbol != 'QQQ').toList();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Column(
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Row(
-                  children: <Widget>[
-                    for (final TickerOutlook? m in <TickerOutlook?>[spy, qqq])
-                      if (m != null)
-                        Expanded(
-                          child: _MarketTile(
-                            outlook: m,
-                            status: outlookStatus(m, list, now),
-                            onTap: () => context.push(RoutePaths.outlookDetailFor(m.symbol)),
-                          ),
-                        ),
-                    if (vix != null) _VixTile(vix: vix),
-                  ],
-                ),
-              ),
-              if (cards.isNotEmpty)
-                SizedBox(
-                  height: OutlookCard.height,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    itemCount: cards.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 10),
-                    itemBuilder: (BuildContext c, int i) => OutlookCard(
-                      outlook: cards[i],
-                      status: outlookStatus(cards[i], list, now),
-                      onTap: () => context.push(RoutePaths.outlookDetailFor(cards[i].symbol)),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
-      orElse: () => const SizedBox.shrink(),
-    );
-  }
-}
-
-/// Compact SPY / QQQ tile for the market header.
-class _MarketTile extends StatelessWidget {
-  const _MarketTile({required this.outlook, required this.status, required this.onTap});
-  final TickerOutlook outlook;
-  final OutlookStatus status;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final bool down = status == OutlookStatus.notUpdating;
-    final Color c = down ? AppColors.bearish : OutlookCard.biasColor(outlook.day.bias);
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Material(
-        color: AppColors.graphite,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: c.withValues(alpha: 0.5)),
-            ),
-            child: Row(
-              children: <Widget>[
-                Text(outlook.symbol,
-                    style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w800)),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    down ? 'NOT UPDATING' : 'Day ${outlook.day.bias.word}',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                TimeframeDots(outlook: outlook),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _VixTile extends StatelessWidget {
-  const _VixTile({required this.vix});
-  final double vix;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color c = vix >= 25 ? AppColors.bearish : vix >= 18 ? AppColors.warning : AppColors.bullish;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.graphite,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.withValues(alpha: 0.5)),
-      ),
-      child: Text('VIX ${vix.toStringAsFixed(1)}',
-          style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.w800)),
     );
   }
 }
@@ -502,7 +247,7 @@ class _OutlookVisibilitySwitch extends ConsumerWidget {
     return Row(
       children: <Widget>[
         const Text(
-          'Outlook cards',
+          'Ticker cards',
           style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
         ),
         const SizedBox(width: 6),
