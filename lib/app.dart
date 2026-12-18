@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,12 +23,14 @@ class BoyceArmoryApp extends ConsumerStatefulWidget {
   ConsumerState<BoyceArmoryApp> createState() => _BoyceArmoryAppState();
 }
 
-class _BoyceArmoryAppState extends ConsumerState<BoyceArmoryApp> {
+class _BoyceArmoryAppState extends ConsumerState<BoyceArmoryApp>
+    with WidgetsBindingObserver {
   String? _fcmRegisteredForUid;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -35,6 +39,20 @@ class _BoyceArmoryAppState extends ConsumerState<BoyceArmoryApp> {
         systemNavigationBarIconBrightness: Brightness.light,
       ),
     );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final String? uid = _fcmRegisteredForUid;
+    if (state == AppLifecycleState.resumed && uid != null) {
+      unawaited(ref.read(messagingServiceProvider).retryTokenForUser(uid));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   /// Route a tapped push notification into the right screen.
@@ -109,6 +127,9 @@ class _BoyceArmoryAppState extends ConsumerState<BoyceArmoryApp> {
     // Register the device's FCM token when a user signs in, and reset on sign-out.
     ref.listen(currentFirebaseUserProvider, (_, user) {
       if (user == null) {
+        if (_fcmRegisteredForUid != null) {
+          unawaited(ref.read(messagingServiceProvider).stopForUser());
+        }
         _fcmRegisteredForUid = null;
         return;
       }
@@ -120,7 +141,7 @@ class _BoyceArmoryAppState extends ConsumerState<BoyceArmoryApp> {
       messaging.setTapHandler((RemoteMessage msg) {
         _handleNotificationTap(router, msg);
       });
-      messaging.initForUser(user.uid);
+      unawaited(messaging.initForUser(user.uid));
     });
 
     return MaterialApp.router(

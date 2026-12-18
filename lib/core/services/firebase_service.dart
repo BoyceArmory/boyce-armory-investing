@@ -1,25 +1,31 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
 import '../../firebase_options.dart';
 
-/// One-time Firebase bootstrap. Call from main() before runApp.
+/// One-time Firebase bootstrap. Concurrent callers share the same attempt.
 class FirebaseService {
   FirebaseService._();
 
   static bool _initialized = false;
+  static Future<void>? _inFlight;
 
-  static Future<void> init() async {
-    if (_initialized) return;
+  static Future<void> init() {
+    if (_initialized) return Future<void>.value();
+    // Assign the future before initialization executes. A timed-out UI may
+    // retry while this attempt is still running; it will await the same work.
+    return _inFlight ??= Future<void>.microtask(_initialize);
+  }
+
+  static Future<void> _initialize() async {
     try {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
       _initialized = true;
-    } catch (e, st) {
-      if (kDebugMode) {
-        debugPrint('Firebase init failed: $e\n$st');
-      }
-      rethrow;
+    } finally {
+      // A completed error is retryable; successful callers use _initialized.
+      _inFlight = null;
     }
   }
 

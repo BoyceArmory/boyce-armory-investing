@@ -9,7 +9,7 @@ workflows:
     # avoids that. Add the pin back if/when you upgrade to a paid tier.
 
     environment:
-      flutter: stable
+      flutter: "3.50.3"
       android_signing:
         - boyce_armory_keystore
       vars:
@@ -45,8 +45,11 @@ workflows:
 
       - name: Flutter analyze
         script: |
-          flutter analyze --no-fatal-infos
-        ignore_failure: true
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Flutter startup tests
+        script: |
+          flutter test test/startup_gate_test.dart test/widget_test.dart
 
       - name: Build app bundle (.aab)
         script: |
@@ -79,9 +82,9 @@ workflows:
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.boycearmory.investing
-      flutter: stable
-      xcode: latest
-      cocoapods: default
+      flutter: "3.50.3"
+      xcode: "27.2"
+      cocoapods: "1.17.0"
       vars:
         # Dec 18 2026: newer altool (Xcode 26+) can fail with "Unable to find Apple ID
         # for Bundle ID". Passing the app's numeric Apple ID (App Store Connect ->
@@ -89,25 +92,52 @@ workflows:
         APP_STORE_CONNECT_ALTOOL_ADDITIONAL_ARGUMENTS: "--apple-id 6763454698"
 
     scripts:
-      - name: Get Flutter packages
+      - name: Record exact iOS build toolchain
         script: |
-          flutter packages pub get
+          flutter --version
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          pod --version
 
-      - name: Clean iOS build artifacts
+      - name: Prepare Flutter packages
         script: |
           flutter clean
           flutter pub get
-          rm -rf ios/Pods ios/Podfile.lock
 
-      - name: Install pods
+      - name: Install pods without deleting dependency locks
         working_directory: ios
         script: |
-          pod install --repo-update
+          if [ -f Podfile.lock ]; then
+            pod install
+          else
+            pod install --repo-update
+          fi
+
+      - name: Set confirmed export-compliance declaration (optional)
+        script: |
+          # Default comes from the owner's confirmed Apple exemption in Info.plist.
+          # Override only if a later encryption review changes the answer.
+          case "${BOYCE_IOS_USES_NON_EXEMPT_ENCRYPTION:-}" in
+            true|false)
+              /usr/libexec/PlistBuddy -c 'Delete :ITSAppUsesNonExemptEncryption' ios/Runner/Info.plist 2>/dev/null || true
+              /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool $BOYCE_IOS_USES_NON_EXEMPT_ENCRYPTION" ios/Runner/Info.plist
+              ;;
+            "")
+              echo "Export compliance not pre-declared: complete Apple's questionnaire for the uploaded build."
+              ;;
+            *)
+              echo "BOYCE_IOS_USES_NON_EXEMPT_ENCRYPTION must be true or false."
+              exit 1
+              ;;
+          esac
 
       - name: Flutter analyze
         script: |
-          flutter analyze --no-fatal-infos
-        ignore_failure: true
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Flutter startup tests
+        script: |
+          flutter test test/startup_gate_test.dart test/widget_test.dart
 
       - name: Create export_options.plist
         script: |
@@ -133,14 +163,32 @@ workflows:
           flutter build ipa --release \
             --export-options-plist=/Users/builder/export_options.plist
 
+      - name: Verify signed IPA startup configuration
+        script: |
+          python3 scripts/verify_ios_ipa.py build/ios/ipa/*.ipa
+
+      - name: Preserve release debug symbols
+        script: |
+          if [ -d build/ios/archive/Runner.xcarchive/dSYMs ]; then
+            mkdir -p build/ios/diagnostics
+            ditto -c -k --keepParent build/ios/archive/Runner.xcarchive/dSYMs build/ios/diagnostics/dSYMs.zip
+            if [ -x ios/Pods/FirebaseCrashlytics/upload-symbols ]; then
+              ios/Pods/FirebaseCrashlytics/upload-symbols -gsp ios/Runner/GoogleService-Info.plist -p ios build/ios/archive/Runner.xcarchive/dSYMs || echo "Crashlytics symbol upload failed; dSYMs retained as artifact"
+            fi
+          fi
+
     artifacts:
       - build/ios/ipa/*.ipa
+      - build/ios/diagnostics/dSYMs.zip
+      - ios/Podfile.lock
+      - pubspec.lock
       - /tmp/xcodebuild_logs/*.log
       - flutter_drive.log
 
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
-        beta_groups:
-          - Internal Testers
+        # Upload only. Assign the processed build to an existing internal
+        # tester group in App Store Connect; don't request external beta review.
+        # This preserves the IPA's eligibility for future App Store release.
+        submit_to_testflight: false
