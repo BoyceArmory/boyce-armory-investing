@@ -10,9 +10,10 @@ import '../../../../core/utils/formatters.dart';
 import '../providers/outlook_providers.dart';
 import '../widgets/outlook_card.dart';
 
-/// Dec 17 2026: tap-through for an Outlook card. The 5 Ws of the current
-/// call, how often this ticker's reads were right, and its CALL/PUT alert
-/// history with outcomes.
+/// Dec 17 2026: tap-through for an Outlook card. Dec 18: direction calls
+/// first (UP / DOWN, the window, how each call type has done vs the
+/// always-UP/DOWN baseline), then the 5 Ws of the trend, how often the trend
+/// held, and the older trade-alert history.
 class OutlookDetailScreen extends ConsumerWidget {
   const OutlookDetailScreen({super.key, required this.symbol});
   final String symbol;
@@ -45,13 +46,16 @@ class OutlookDetailScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               _StatusBanner(o: o),
               const SizedBox(height: 14),
+              const _SectionTitle('DIRECTION CALLS'),
+              _DirectionSection(o: o),
+              const SizedBox(height: 22),
               const _SectionTitle('THE TREND NOW — 5 Ws'),
               _FiveWs(o: o),
               const SizedBox(height: 22),
               const _SectionTitle('DID THE TREND HOLD?'),
               _Accuracy(o: o),
               const SizedBox(height: 22),
-              const _SectionTitle('ALERT HISTORY'),
+              const _SectionTitle('TRADE ALERT HISTORY'),
               alerts.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.all(16),
@@ -180,6 +184,93 @@ class _Accuracy extends StatelessWidget {
         for (final DayRecord d in days) _DayRow(d: d),
       ],
     ]);
+  }
+}
+
+class _DirectionSection extends StatelessWidget {
+  const _DirectionSection({required this.o});
+  final TickerOutlook o;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<DirectionCall> calls = o.directionLatest.values.toList()
+      ..sort((DirectionCall a, DirectionCall b) =>
+          (b.at ?? DateTime(2000)).compareTo(a.at ?? DateTime(2000)));
+    final List<String> keys = kDirectionBaseline.keys
+        .where((String k) => (o.directionStats[k]?.calls ?? 0) > 0)
+        .toList();
+    return _Panel(children: <Widget>[
+      if (calls.isEmpty)
+        const _Muted('No direction call on this ticker yet. Calls only fire when a setup appears: '
+            'a dip in an uptrend or a squeeze breakout (daily, 10-day window), or a big-volume open (by the close).')
+      else
+        for (final DirectionCall c in calls) _DirectionCallRow(c: c),
+      const SizedBox(height: 10),
+      const _Row3('', 'Hit', 'Baseline'),
+      _Row3('All calls', o.directionAll.label, '—'),
+      for (final String k in keys)
+        _Row3(
+          '${kDirectionEngineLabels[k.split('_').first] ?? k} · ${k.split('_').last}',
+          o.directionStats[k]!.label,
+          '${(kDirectionBaseline[k]! * 100).round()}%',
+        ),
+      const SizedBox(height: 8),
+      const Text(
+        'A call is a hit when the stock moved at least the minimum in the called direction by the end of its window '
+        '(day calls: 0.1 x the daily range by the close; swing calls: 0.5 x the daily range after 10 trading days), '
+        'a miss when it moved that far the other way, and flat otherwise. Baseline is how often always calling the same '
+        'direction hit over the same window in the backtests; a call type only has an edge if it beats it. '
+        'Whether to trade it, and how, is your call.',
+        style: TextStyle(color: AppColors.textTertiary, fontSize: 11, height: 1.35),
+      ),
+    ]);
+  }
+}
+
+class _DirectionCallRow extends StatelessWidget {
+  const _DirectionCallRow({required this.c});
+  final DirectionCall c;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color dirColor = OutlookCard.biasColor(c.dir);
+    final Color resColor = switch (c.result) {
+      'hit' => AppColors.bullish,
+      'miss' => AppColors.bearish,
+      'flat' => AppColors.textTertiary,
+      _ => AppColors.gold,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+            Text('${c.dir.word} · ${c.windowLabel}',
+                style: TextStyle(color: dirColor, fontSize: 14, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(
+              '${c.engineLabel}'
+              '${c.at == null ? '' : ' · called ${DateFormat('MMM d, h:mm a').format(c.at!)}'}'
+              '${c.price == null ? '' : ' at ${_px(c.price)}'}',
+              style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            ),
+            if (c.why.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text('Why: ${c.why}',
+                    style: const TextStyle(color: AppColors.textTertiary, fontSize: 11, height: 1.3)),
+              ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: <Widget>[
+          Text(c.resultWord, style: TextStyle(color: resColor, fontSize: 14, fontWeight: FontWeight.w800)),
+          if (!c.isOpen && c.moveLabel.isNotEmpty)
+            Text('${c.moveLabel}${c.exit == null ? '' : ' to ${_px(c.exit)}'}',
+                style: const TextStyle(color: AppColors.textTertiary, fontSize: 11)),
+        ]),
+      ]),
+    );
   }
 }
 

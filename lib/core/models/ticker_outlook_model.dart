@@ -263,6 +263,8 @@ class TickerOutlook {
     this.rvol,
     this.earningsDate,
     this.earningsInDays,
+    this.directionLatest = const <String, DirectionCall>{},
+    this.directionStats = const <String, DirectionTally>{},
   });
 
   factory TickerOutlook.fromMap(String id, Map<String, dynamic> m) {
@@ -309,7 +311,27 @@ class TickerOutlook {
       rvol: _num(mk['rvol']),
       earningsDate: er['date'] as String?,
       earningsInDays: (er['inDays'] as num?)?.toInt(),
+      directionLatest: _directionLatest(m),
+      directionStats: <String, DirectionTally>{
+        for (final MapEntry<String, dynamic> e in map(m['directionStats']).entries)
+          e.key: DirectionTally.fromMap(e.value),
+      },
     );
+  }
+
+  /// Latest call per engine. Older docs only have `latestDirection`.
+  static Map<String, DirectionCall> _directionLatest(Map<String, dynamic> m) {
+    final Map<String, DirectionCall> out = <String, DirectionCall>{};
+    if (m['directionLatest'] is Map) {
+      (m['directionLatest'] as Map).forEach((Object? k, Object? v) {
+        if (v is Map) out[k.toString()] = DirectionCall.fromMap(v);
+      });
+    }
+    if (out.isEmpty && m['latestDirection'] is Map) {
+      final DirectionCall c = DirectionCall.fromMap(m['latestDirection'] as Map);
+      out[c.engine] = c;
+    }
+    return out;
   }
 
   final String symbol;
@@ -336,6 +358,26 @@ class TickerOutlook {
   final double? rvol;
   final String? earningsDate;
   final int? earningsInDays;
+
+  /// Latest direction call per engine ("dip", "squeeze", "dayvol").
+  final Map<String, DirectionCall> directionLatest;
+
+  /// Graded direction calls per "engine_DIR" key, plus "all".
+  final Map<String, DirectionTally> directionStats;
+
+  /// The call to show on the card: the newest open call, else the newest graded one.
+  DirectionCall? get currentDirection {
+    if (directionLatest.isEmpty) return null;
+    final List<DirectionCall> list = directionLatest.values.toList()
+      ..sort((DirectionCall a, DirectionCall b) =>
+          (b.at ?? DateTime(2000)).compareTo(a.at ?? DateTime(2000)));
+    for (final DirectionCall c in list) {
+      if (c.isOpen) return c;
+    }
+    return list.first;
+  }
+
+  DirectionTally get directionAll => directionStats['all'] ?? const DirectionTally();
 
   /// Headline day calls over the last 20 scored days.
   Tally get dayRecent {
@@ -420,4 +462,144 @@ OutlookStatus outlookStatus(TickerOutlook o, List<TickerOutlook> all, DateTime n
   if (firstReadPending) return OutlookStatus.marketClosed;
   if (!all.any(fresh)) return OutlookStatus.marketClosed;
   return fresh(o) ? OutlookStatus.live : OutlookStatus.notUpdating;
+}
+
+
+// Dec 18 2026: direction calls (boyce_armory_direction.pine). Stock only:
+// UP or DOWN over a stated window, graded by the script itself.
+// Backend: backend/src/services/direction/direction.service.ts.
+
+const Map<String, String> kDirectionEngineLabels = <String, String>{
+  'dip': 'Dip in an uptrend',
+  'squeeze': 'Squeeze breakout',
+  'dayvol': 'Big opening volume',
+};
+
+/// How often always calling UP / DOWN hit over the same window in the
+/// backtests. A call type only has an edge if it beats this.
+const Map<String, double> kDirectionBaseline = <String, double>{
+  'dip_UP': 0.49,
+  'dip_DOWN': 0.35,
+  'squeeze_UP': 0.49,
+  'squeeze_DOWN': 0.35,
+  'dayvol_UP': 0.42,
+  'dayvol_DOWN': 0.39,
+};
+
+class DirectionCall {
+  const DirectionCall({
+    required this.id,
+    required this.engine,
+    required this.dir,
+    required this.horizon,
+    this.price,
+    this.why = '',
+    this.at,
+    this.open = true,
+    this.result,
+    this.exit,
+    this.movePct,
+  });
+
+  factory DirectionCall.fromMap(Map<dynamic, dynamic> raw) {
+    final Map<String, dynamic> m = Map<String, dynamic>.from(raw);
+    return DirectionCall(
+      id: (m['id'] as String?) ?? '',
+      engine: (m['engine'] as String?) ?? '',
+      dir: m['dir'] == 'DOWN' ? OutlookBias.down : OutlookBias.up,
+      horizon: (m['horizon'] as String?) ?? '',
+      price: _num(m['price']),
+      why: (m['why'] as String?) ?? '',
+      at: _time(m['at']),
+      open: m['status'] != 'graded',
+      result: m['result'] as String?,
+      exit: _num(m['exit']),
+      movePct: _num(m['movePct']),
+    );
+  }
+
+  final String id;
+  final String engine;
+  final OutlookBias dir;
+
+  /// "day" or "<n>d" (trading days).
+  final String horizon;
+  final double? price;
+  final String why;
+  final DateTime? at;
+  final bool open;
+
+  /// "hit", "miss" or "flat" once graded.
+  final String? result;
+  final double? exit;
+  final double? movePct;
+
+  bool get isOpen => open;
+  bool get isDay => horizon == 'day';
+  String get engineLabel => kDirectionEngineLabels[engine] ?? engine;
+
+  /// "by today's close" or "next 10 trading days".
+  String get windowLabel {
+    if (isDay) return "by today's close";
+    final int? n = int.tryParse(horizon.replaceAll('d', ''));
+    return n == null ? horizon : 'next $n trading days';
+  }
+
+  /// Short form for the card: "today" or "10 days".
+  String get windowShort {
+    if (isDay) return 'today';
+    final int? n = int.tryParse(horizon.replaceAll('d', ''));
+    return n == null ? horizon : '$n days';
+  }
+
+  String get resultWord => switch (result) {
+        'hit' => 'Hit',
+        'miss' => 'Miss',
+        'flat' => 'Flat',
+        _ => 'Open',
+      };
+
+  /// "+2.1%" (the stock's own move, not adjusted for the call side).
+  String get moveLabel {
+    final double? v = movePct;
+    if (v == null) return '';
+    return '${v >= 0 ? '+' : ''}${v.toStringAsFixed(1)}%';
+  }
+}
+
+class DirectionTally {
+  const DirectionTally({
+    this.calls = 0,
+    this.hit = 0,
+    this.miss = 0,
+    this.flat = 0,
+    this.barrierHit = 0,
+    this.barrierMiss = 0,
+  });
+
+  factory DirectionTally.fromMap(Object? raw) {
+    final Map<String, dynamic> m =
+        raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+    int i(String k) => (m[k] as num?)?.toInt() ?? 0;
+    return DirectionTally(
+      calls: i('calls'),
+      hit: i('hit'),
+      miss: i('miss'),
+      flat: i('flat'),
+      barrierHit: i('barrierHit'),
+      barrierMiss: i('barrierMiss'),
+    );
+  }
+
+  final int calls;
+  final int hit;
+  final int miss;
+  final int flat;
+  final int barrierHit;
+  final int barrierMiss;
+
+  int? get pct => calls == 0 ? null : (hit * 100 / calls).round();
+
+  /// "6 of 10 (60%)", or "no calls yet".
+  String get label => calls == 0 ? 'no calls yet' : '$hit of $calls ($pct%)';
 }

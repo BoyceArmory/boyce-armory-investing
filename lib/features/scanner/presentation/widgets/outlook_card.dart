@@ -8,9 +8,10 @@ import '../../../../core/utils/formatters.dart';
 /// Dec 17 2026: permanent per-ticker Outlook card.
 /// Top: ticker, price and a status badge (LIVE / NOT UPDATING / CLOSED).
 /// Middle: the live day + week trend (UP / DOWN, a description of what the
-/// stock is doing now, not a forecast) beside the latest CALL/PUT alert. Then the 5m / 15m / 30m agreement dots and any
-/// warning chips. Bottom: how often the 10:00 day call was right, next to
-/// what "always UP" would have scored on the same days.
+/// stock is doing now, not a forecast) beside the latest direction call
+/// (Dec 18: UP / DOWN over a stated window, no options). Then the 5m / 15m /
+/// 30m agreement dots and any warning chips. Bottom: how often this ticker's
+/// direction calls hit (or, before any are graded, how often the 10am trend held).
 class OutlookCard extends StatelessWidget {
   const OutlookCard({
     super.key,
@@ -123,7 +124,7 @@ class OutlookCard extends StatelessWidget {
                       margin: const EdgeInsets.symmetric(horizontal: 10),
                       color: AppColors.steel,
                     ),
-                    Expanded(child: _LatestAlert(alert: o.latestAlert)),
+                    Expanded(child: _DirectionBox(call: o.currentDirection)),
                   ],
                 ),
               ),
@@ -185,8 +186,10 @@ class OutlookCard extends StatelessWidget {
     );
   }
 
-  /// "10am trend held 12 of 18 (67%) · always UP 10"
+  /// "Direction calls hit 6 of 10 (60%)", else "10am trend held 12 of 18 (67%) · always UP 10"
   static String accuracyLine(TickerOutlook o) {
+    final DirectionTally d = o.directionAll;
+    if (d.calls > 0) return 'Direction calls hit ${d.label}';
     final Tally t = o.dayRecent;
     if (t.total == 0) return '10am trend held to close: no scored days yet';
     return '10am trend held ${t.label} · always UP ${t.baseHits}';
@@ -307,52 +310,70 @@ class _ReadRow extends StatelessWidget {
   }
 }
 
-class _LatestAlert extends StatelessWidget {
-  const _LatestAlert({required this.alert});
-  final OutlookAlert? alert;
+class _DirectionBox extends StatelessWidget {
+  const _DirectionBox({required this.call});
+  final DirectionCall? call;
 
   @override
   Widget build(BuildContext context) {
-    final OutlookAlert? a = alert;
+    final DirectionCall? c = call;
+    if (c == null) {
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Eyebrow('DIRECTION CALL'),
+          SizedBox(height: 4),
+          Text('No call yet', style: TextStyle(color: AppColors.textTertiary, fontSize: 12)),
+          SizedBox(height: 2),
+          Text('Calls only fire on a setup',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: AppColors.textDisabled, fontSize: 11)),
+        ],
+      );
+    }
+    final Color dirColor = OutlookCard.biasColor(c.dir);
+    final Color resColor = switch (c.result) {
+      'hit' => AppColors.bullish,
+      'miss' => AppColors.bearish,
+      'flat' => AppColors.textTertiary,
+      _ => AppColors.gold,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const Eyebrow('LATEST ALERT'),
+        const Eyebrow('DIRECTION CALL'),
         const SizedBox(height: 4),
-        if (a == null)
-          const Text('No alert yet', style: TextStyle(color: AppColors.textTertiary, fontSize: 12))
-        else ...<Widget>[
-          Text(
-            '${a.side} · ${a.lengthLabel}',
-            style: TextStyle(
-              color: a.isCall ? AppColors.bullish : AppColors.bearish,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
+        Row(
+          children: <Widget>[
+            Icon(
+              c.dir == OutlookBias.up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+              size: 14,
+              color: dirColor,
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '@ ${Formatters.price(a.entry)}${a.at == null ? '' : ' · ${Formatters.timeAgo(a.at!)}'}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            a.closed && a.rMultiple != null
-                ? 'Closed ${a.rMultiple! >= 0 ? '+' : ''}${a.rMultiple!.toStringAsFixed(1)}R'
-                : 'Open',
-            style: TextStyle(
-              color: !a.closed
-                  ? AppColors.gold
-                  : (a.rMultiple ?? 0) >= 0
-                      ? AppColors.bullish
-                      : AppColors.bearish,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+            const SizedBox(width: 3),
+            Flexible(
+              child: Text(
+                '${c.dir.word} · ${c.windowShort}',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: dirColor, fontSize: 13, fontWeight: FontWeight.w800),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          '${c.price == null ? '' : 'from ${Formatters.price(c.price)}'}'
+          '${c.at == null ? '' : ' · ${Formatters.timeAgo(c.at!)}'}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          c.isOpen ? 'Open' : '${c.resultWord} ${c.moveLabel}'.trim(),
+          style: TextStyle(color: resColor, fontSize: 11, fontWeight: FontWeight.w700),
+        ),
       ],
     );
   }
