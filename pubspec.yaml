@@ -1,25 +1,27 @@
 name: boyce_armory
 description: Boyce Armory Investing - live TradingView-sourced trade call-outs across Day, Swing, and LEAPS.
 publish_to: "none"
-version: 2.7.0+32
+version: 2.7.1+33
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
-  flutter: ">=3.22.0"
+  flutter: ">=3.41.0"
   
 
 dependencies:
   flutter:
     sdk: flutter
 
-  # Firebase
-  firebase_core: ^3.6.0
-  firebase_auth: ^5.3.1
-  cloud_firestore: ^5.4.4
-  firebase_messaging: ^15.1.3
-  firebase_analytics: ^11.3.3
-  firebase_storage: ^12.3.3
-  firebase_crashlytics: ^4.1.3
+  # Firebase Flutter BoM 4.20.0: coordinated versions with UIScene/APNs fixes.
+  # Stay on the existing token registration API (Messaging 16.x) until a
+  # separate, tested migration to the installation-ID API is planned.
+  firebase_core: 4.15.0
+  firebase_auth: 6.7.0
+  cloud_firestore: 6.10.0
+  firebase_messaging: 16.7.0
+  firebase_analytics: 12.6.0
+  firebase_storage: 13.6.0
+  firebase_crashlytics: 5.4.0
 
   # Media
   image_picker: ^1.1.2

@@ -46,6 +46,14 @@ class MessagingService {
   StreamSubscription<RemoteMessage>? _foregroundSub;
   StreamSubscription<RemoteMessage>? _openedSub;
   bool _coldStartHandled = false;
+  String? _activeUid;
+  int _registrationGeneration = 0;
+  bool _permissionGranted = false;
+  bool _tokenRegistered = false;
+  bool _tokenFetchInFlight = false;
+
+  bool _isCurrent(String uid, int generation) =>
+      _activeUid == uid && _registrationGeneration == generation;
 
   /// Configure the notification-tap handler. Safe to call multiple times —
   /// the most recent handler wins. Called from app.dart once GoRouter is
@@ -80,77 +88,172 @@ class MessagingService {
   }
 
   Future<String?> initForUser(String uid) async {
+    final int generation = ++_registrationGeneration;
+    _activeUid = uid;
+    _permissionGranted = false;
+    _tokenRegistered = false;
+    _tokenFetchInFlight = false;
     try {
-      // Cancel any subscriptions from a previous user. Each is
-      // recreated below with the new uid baked into _persistToken.
-      await _tokenRefreshSub?.cancel();
-      await _foregroundSub?.cancel();
-      await _openedSub?.cancel();
-      _tokenRefreshSub = null;
-      _foregroundSub = null;
-      _openedSub = null;
+      await _cancelListeners();
+      if (!_isCurrent(uid, generation)) return null;
 
       final NotificationSettings settings = await _messaging.requestPermission(
         alert: true,
         badge: true,
         sound: true,
       );
-      if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        return null;
+      if (!_isCurrent(uid, generation)) return null;
+      _permissionGranted =
+          settings.authorizationStatus == AuthorizationStatus.authorized ||
+              settings.authorizationStatus == AuthorizationStatus.provisional;
+      if (!_permissionGranted) return null;
+
+      // Let FlutterFire manage the native notification delegate; retain the
+      // previous foreground alert, badge and sound behavior from AppDelegate.
+      try {
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+          await _messaging
+              .setForegroundNotificationPresentationOptions(
+                alert: true,
+                badge: true,
+                sound: true,
+              )
+              .timeout(const Duration(seconds: 5));
+        }
+      } catch (_) {
+        debugPrint('Boyce messaging: foreground presentation unavailable');
       }
-      final String? token = await _messaging.getToken();
-      if (token != null) {
-        await _persistToken(uid: uid, token: token);
-      }
-      _tokenRefreshSub = _messaging.onTokenRefresh.listen((String t) {
-        _persistToken(uid: uid, token: t);
+      if (!_isCurrent(uid, generation)) return null;
+
+      // Attach listeners before getting the token. APNs can be late on iOS,
+      // and an initial FCM failure must not disable notification routing.
+      _tokenRefreshSub = _messaging.onTokenRefresh.listen((String token) {
+        unawaited(_persistIfCurrent(uid, generation, token));
+      }, onError: (Object error, StackTrace stack) {
+        debugPrint('Boyce messaging: token refresh stream error');
       });
       _foregroundSub = FirebaseMessaging.onMessage.listen((RemoteMessage msg) {
-        if (kDebugMode) {
-          debugPrint('FCM foreground: ${msg.notification?.title}');
-        }
+        if (kDebugMode) debugPrint('FCM foreground notification received');
+      });
+      _openedSub =
+          FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage msg) {
+        if (_isCurrent(uid, generation)) _onTap?.call(msg);
       });
 
-      // Tap-while-running: app is open in background, user taps notification.
-      _openedSub = FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage msg) {
-        if (kDebugMode) {
-          debugPrint('FCM tap (running): ${msg.data}');
-        }
-        _onTap?.call(msg);
-      });
-
-      // Cold-start: app was killed, user tapped notification to launch it.
-      // getInitialMessage() resolves once; null if app was started normally.
-      // Only handle it the first time initForUser runs - if the user signs
-      // out and back in, the cold-start message is still the original one
-      // and re-firing the tap handler would navigate them somewhere
-      // unexpected mid-session.
       if (!_coldStartHandled) {
-        _coldStartHandled = true;
-        final RemoteMessage? initial = await _messaging.getInitialMessage();
-        if (initial != null) {
-          if (kDebugMode) {
-            debugPrint('FCM tap (cold start): ${initial.data}');
+        try {
+          final RemoteMessage? initial = await _messaging
+              .getInitialMessage()
+              .timeout(const Duration(seconds: 5));
+          if (!_isCurrent(uid, generation)) return null;
+          _coldStartHandled = true;
+          if (initial != null) {
+            unawaited(
+                Future<void>.delayed(const Duration(milliseconds: 400), () {
+              if (_isCurrent(uid, generation)) _onTap?.call(initial);
+            }));
           }
-          // Defer slightly so the router/Navigator is mounted before we navigate.
-          Future<void>.delayed(const Duration(milliseconds: 400)).then((_) {
-            _onTap?.call(initial);
-          });
+        } catch (_) {
+          debugPrint('Boyce messaging: initial notification unavailable');
         }
       }
 
-      return token;
-    } catch (e) {
-      if (kDebugMode) debugPrint('Messaging init failed: $e');
+      return await _registerToken(uid, generation);
+    } catch (_) {
+      debugPrint('Boyce messaging: initialization unavailable; continuing');
       return null;
     }
   }
 
+  Future<String?> _registerToken(String uid, int generation) async {
+    if (!_isCurrent(uid, generation) ||
+        !_permissionGranted ||
+        _tokenFetchInFlight ||
+        _tokenRegistered) {
+      return null;
+    }
+    _tokenFetchInFlight = true;
+    try {
+      // APNs registration is asynchronous, particularly on a clean install.
+      // Do not call getToken before APNs has provided its device token.
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        String? apnsToken;
+        for (int attempt = 0; attempt < 12; attempt++) {
+          if (!_isCurrent(uid, generation)) return null;
+          apnsToken = await _messaging
+              .getAPNSToken()
+              .timeout(const Duration(seconds: 3));
+          if (apnsToken != null) break;
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+        if (apnsToken == null) {
+          debugPrint(
+              'Boyce messaging: APNs token pending; will retry on resume');
+          return null;
+        }
+      }
+      if (!_isCurrent(uid, generation)) return null;
+      final String? token =
+          await _messaging.getToken().timeout(const Duration(seconds: 10));
+      if (token != null) await _persistIfCurrent(uid, generation, token);
+      return token;
+    } catch (_) {
+      debugPrint('Boyce messaging: token registration deferred');
+      return null;
+    } finally {
+      if (_isCurrent(uid, generation)) _tokenFetchInFlight = false;
+    }
+  }
+
+  Future<void> _persistIfCurrent(
+      String uid, int generation, String token) async {
+    if (!_isCurrent(uid, generation) || !_permissionGranted) return;
+    try {
+      await _persistToken(uid: uid, token: token)
+          .timeout(const Duration(seconds: 10));
+      if (_isCurrent(uid, generation)) _tokenRegistered = true;
+    } catch (_) {
+      debugPrint('Boyce messaging: token persistence deferred');
+    }
+  }
+
+  /// Retry a previously delayed token registration without installing more
+  /// listeners or displaying the permission prompt again.
+  Future<void> retryTokenForUser(String uid) async {
+    await _registerToken(uid, _registrationGeneration);
+  }
+
+  /// Invalidate pending work when signing out; don't persist another user's
+  /// token or route their messages into the signed-out app.
+  Future<void> stopForUser() async {
+    _registrationGeneration++;
+    _activeUid = null;
+    _permissionGranted = false;
+    _tokenRegistered = false;
+    _tokenFetchInFlight = false;
+    try {
+      await _cancelListeners();
+    } catch (_) {
+      debugPrint('Boyce messaging: listener cleanup unavailable');
+    }
+  }
+
+  Future<void> _cancelListeners() async {
+    final StreamSubscription<String>? token = _tokenRefreshSub;
+    final StreamSubscription<RemoteMessage>? foreground = _foregroundSub;
+    final StreamSubscription<RemoteMessage>? opened = _openedSub;
+    _tokenRefreshSub = null;
+    _foregroundSub = null;
+    _openedSub = null;
+    await Future.wait<void>(<Future<void>>[
+      if (token != null) token.cancel(),
+      if (foreground != null) foreground.cancel(),
+      if (opened != null) opened.cancel(),
+    ]);
+  }
+
   Future<void> _persistToken({required String uid, required String token}) {
-    return _db
-        .collection(FirestoreCollections.deviceTokens)
-        .doc(token)
-        .set({
+    return _db.collection(FirestoreCollections.deviceTokens).doc(token).set({
       'token': token,
       'uid': uid,
       'active': true,
@@ -160,10 +263,7 @@ class MessagingService {
   }
 
   Future<void> deactivate(String token) {
-    return _db
-        .collection(FirestoreCollections.deviceTokens)
-        .doc(token)
-        .set({
+    return _db.collection(FirestoreCollections.deviceTokens).doc(token).set({
       'active': false,
       'updatedAt': DateTime.now().toIso8601String(),
     }, SetOptions(merge: true));

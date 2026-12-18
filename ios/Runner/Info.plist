@@ -26,6 +26,10 @@
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
+		<!-- Owner confirmed Apple's encryption exemption on Dec 18, 2026.
+		     Reassess before shipping new encryption functionality. -->
+		<key>ITSAppUsesNonExemptEncryption</key>
+		<false/>
 		<!--
 	  Privacy usage descriptions — REQUIRED by App Store review.
 	  Missing any of these for a capability the app's code references
@@ -41,13 +45,29 @@
 		<string>Boyce Armory can save chart screenshots and shared content to your photo library.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>Boyce Armory does not currently use the microphone. This entry is required because the image_picker library can request it on iOS.</string>
-		<!--
-	  Note: SceneDelegate.swift exists but is intentionally not referenced
-	  by a UIApplicationSceneManifest. iOS falls back to AppDelegate-based
-	  lifecycle which FlutterAppDelegate handles end-to-end. To enable
-	  scene-aware features (Stage Manager, multi-window iPad) later,
-	  add a UIApplicationSceneManifest block pointing at SceneDelegate.
-	-->
+		<!-- Required when building against iOS 27+. Keep a single window
+		     and let FlutterSceneDelegate own the UI lifecycle. -->
+		<key>UIApplicationSceneManifest</key>
+		<dict>
+			<key>UIApplicationSupportsMultipleScenes</key>
+			<false/>
+			<key>UISceneConfigurations</key>
+			<dict>
+				<key>UIWindowSceneSessionRoleApplication</key>
+				<array>
+					<dict>
+						<key>UISceneClassName</key>
+						<string>UIWindowScene</string>
+						<key>UISceneDelegateClassName</key>
+						<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+						<key>UISceneConfigurationName</key>
+						<string>flutter</string>
+						<key>UISceneStoryboardFile</key>
+						<string>Main</string>
+					</dict>
+				</array>
+			</dict>
+		</dict>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
 		<key>UIBackgroundModes</key>

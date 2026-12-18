@@ -1,30 +1,21 @@
 import UIKit
 import Flutter
-import FirebaseMessaging
-import UserNotifications
+import os
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let startupLog = Logger(subsystem: "com.boycearmory.investing", category: "startup")
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    startupLog.info("iOS application launch")
 
-    // NOTE: Do NOT call FirebaseApp.configure() here.
-    // Firebase init happens in Dart via main.dart → FirebaseService.init() →
-    // Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).
-    // Calling configure() here too would crash with:
-    //   "FirebaseApp.configure() has already been called".
-    // Setting the APNs token below works because the device-token callback
-    // arrives asynchronously, by which time Dart has already initialized
-    // Firebase.
-
-    UNUserNotificationCenter.current().delegate = self
-
-    application.registerForRemoteNotifications()
-
-    GeneratedPluginRegistrant.register(with: self)
+    // Scene-based apps register Flutter plugins after this callback. Firebase
+    // Messaging 16.7.0 supports early delegate setup without manually starting
+    // APNs registration or accessing a not-yet-initialized FIRApp.
+    FLTFirebaseMessagingPlugin.configureNotificationCenterDelegate()
 
     return super.application(
       application,
@@ -32,27 +23,9 @@ import UserNotifications
     )
   }
 
-  override func application(
-    _ application: UIApplication,
-    didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
-  ) {
-    Messaging.messaging().apnsToken = deviceToken
-
-    super.application(
-      application,
-      didRegisterForRemoteNotificationsWithDeviceToken: deviceToken
-    )
-  }
-
-  override func userNotificationCenter(
-    _ center: UNUserNotificationCenter,
-    willPresent notification: UNNotification,
-    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
-  ) {
-    if #available(iOS 14.0, *) {
-      completionHandler([.banner, .sound, .badge])
-    } else {
-      completionHandler([.alert, .sound, .badge])
-    }
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    startupLog.info("Flutter engine initialized; registering plugins")
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    startupLog.info("Flutter plugins registered")
   }
 }
