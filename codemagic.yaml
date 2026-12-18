@@ -10,12 +10,18 @@ workflows:
 
     environment:
       flutter: "3.50.3"
+      java: 17
       android_signing:
         - boyce_armory_keystore
       vars:
         PACKAGE_NAME: "com.boycearmory.investing"
 
     scripts:
+      - name: Select Android JDK
+        script: |
+          java -version
+          flutter config --jdk-dir="$JAVA_HOME"
+
       - name: Set up local.properties
         script: |
           echo "flutter.sdk=$HOME/programs/flutter" > "$CM_BUILD_DIR/android/local.properties"
