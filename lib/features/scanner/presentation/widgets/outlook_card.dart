@@ -325,7 +325,7 @@ class _DirectionBox extends StatelessWidget {
           SizedBox(height: 4),
           Text('No call yet', style: TextStyle(color: AppColors.textTertiary, fontSize: 12)),
           SizedBox(height: 2),
-          Text('Calls only fire on a setup',
+          Text('Fires on setups only',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: AppColors.textDisabled, fontSize: 11)),

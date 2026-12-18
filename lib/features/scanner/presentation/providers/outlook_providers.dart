@@ -56,8 +56,19 @@ final StreamProvider<DateTime> outlookClockProvider = StreamProvider<DateTime>(
 /// keeping the watchlist order for ties. SPY and QQQ live in the header.
 final Provider<AsyncValue<List<TickerOutlook>>> sortedOutlooksProvider =
     Provider<AsyncValue<List<TickerOutlook>>>((Ref ref) {
+  // Dec 18: every watchlist ticker gets a card, even before its first read
+  // or direction call (the backend only creates the doc on first data).
+  final List<String> saved =
+      ref.watch(outlookWatchlistProvider).asData?.value ?? const <String>[];
+  final List<String> watch = saved.isEmpty ? kDefaultWatchlist : saved;
   return ref.watch(tickerOutlooksProvider).whenData((List<TickerOutlook> list) {
-    final List<TickerOutlook> sorted = List<TickerOutlook>.of(list)
+    final Set<String> have = list.map((TickerOutlook o) => o.symbol).toSet();
+    final List<TickerOutlook> sorted = <TickerOutlook>[
+      ...list,
+      for (int i = 0; i < watch.length; i++)
+        if (!have.contains(watch[i]))
+          TickerOutlook.fromMap(watch[i], <String, dynamic>{'symbol': watch[i], 'rank': i}),
+    ]
       ..sort((TickerOutlook a, TickerOutlook b) {
         final int s = b.strength.compareTo(a.strength);
         return s != 0 ? s : a.rank.compareTo(b.rank);
@@ -70,3 +81,10 @@ final StreamProvider<List<String>> outlookWatchlistProvider =
     StreamProvider<List<String>>(
   (Ref ref) => ref.watch(outlookRepositoryProvider).streamWatchlist(),
 );
+
+/// The backend's built-in watchlist (watchlist-policy.ts), used when no list
+/// has been saved to system_config/watchlist.
+const List<String> kDefaultWatchlist = <String>[
+  'SPY', 'AAPL', 'NFLX', 'AMZN', 'META', 'QQQ', 'AVGO', 'V', 'MSFT',
+  'PLTR', 'TSLA', 'NVDA', 'ANT', 'SPCX', 'COHR', 'CAT', 'HD', 'UNH',
+];
