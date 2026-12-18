@@ -82,6 +82,11 @@ workflows:
       flutter: stable
       xcode: latest
       cocoapods: default
+      vars:
+        # Dec 18 2026: newer altool (Xcode 26+) can fail with "Unable to find Apple ID
+        # for Bundle ID". Passing the app's numeric Apple ID (App Store Connect ->
+        # App Information) skips the lookup. See help.codemagic.io, altool issues.
+        APP_STORE_CONNECT_ALTOOL_ADDITIONAL_ARGUMENTS: "--apple-id 6763454698"
 
     scripts:
       - name: Get Flutter packages
