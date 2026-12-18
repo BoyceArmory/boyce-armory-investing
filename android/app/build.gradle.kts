@@ -31,7 +31,8 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "com.boycearmory.investing"
-    compileSdk = flutter.compileSdkVersion
+    // Google Play requires API 36 or newer for new releases.
+    compileSdk = maxOf(flutter.compileSdkVersion, 36)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -46,7 +47,7 @@ android {
     defaultConfig {
         applicationId = "com.boycearmory.investing"
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = maxOf(flutter.targetSdkVersion, 36)
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
