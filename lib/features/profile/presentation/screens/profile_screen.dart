@@ -7,6 +7,7 @@ import '../../../../core/models/user_model.dart';
 import '../../../../core/providers/auth_state_provider.dart';
 import '../../../../core/providers/service_providers.dart';
 import '../../../../core/routing/route_paths.dart';
+import '../../../../core/services/growth_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/result.dart';
 import '../../../../shared/animations/fade_slide_in.dart';
@@ -115,6 +116,12 @@ class ProfileScreen extends ConsumerWidget {
                   icon: Icons.school_outlined,
                   label: 'Lessons',
                   onTap: () => context.go(RoutePaths.lessons),
+                ),
+                const _Divider(),
+                _ActionRow(
+                  icon: Icons.ios_share,
+                  label: 'Invite a friend',
+                  onTap: () => GrowthService.shareInvite(context),
                 ),
                 const _Divider(),
                 _ActionRow(

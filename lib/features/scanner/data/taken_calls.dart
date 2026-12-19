@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/auth_state_provider.dart';
+import '../../../core/services/analytics_service.dart';
 
 /// Dec 19 2026: "I took it" - the direction calls a user says they traded.
 /// Stored on users/{uid}.takenCalls as { callId: ISO time tapped }, so the
@@ -18,6 +19,7 @@ class TakenCallsService {
       });
 
   Future<void> setTaken(String uid, String callId, bool taken) {
+    AnalyticsService.callTaken(callId, taken);
     if (taken) {
       return _user(uid).set(<String, dynamic>{
         'takenCalls': <String, dynamic>{callId: DateTime.now().toUtc().toIso8601String()},

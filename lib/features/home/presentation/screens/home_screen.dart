@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/services/growth_service.dart';
+
 import '../../../../core/constants/asset_paths.dart';
 import '../../../../core/models/user_model.dart';
 import '../../../../core/providers/auth_state_provider.dart';
@@ -43,6 +45,10 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<AppUser?> userAsync = ref.watch(appUserProvider);
+    // Dec 19 2026: one-time welcome tour (once per account).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted) GrowthService.maybeShowTour(context);
+    });
 
     return Scaffold(
       backgroundColor: AppColors.obsidian,

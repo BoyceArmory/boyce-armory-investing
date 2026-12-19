@@ -64,6 +64,8 @@ dependencies:
   # Settings > About row stops drifting from pubspec.yaml on every
   # release. Single .fromPlatform() call cached behind a provider.
   package_info_plus: ^8.0.0
+  in_app_review: ^2.0.12
+  share_plus: ^12.0.2
 
 dev_dependencies:
   flutter_lints: ^4.0.0

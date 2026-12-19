@@ -160,6 +160,36 @@ class AnalyticsService {
       parameters: <String, Object>{'method': method},
     );
   }
+  // ---- Dec 19 2026 usage events (show up in Firebase Analytics) ----------
+  static Future<void> lessonCompleted(String lessonId) async {
+    if (!_enabled) return;
+    await _fa.logEvent(name: 'lesson_completed', parameters: <String, Object>{'lesson_id': lessonId});
+  }
+
+  static Future<void> callTaken(String callId, bool taken) async {
+    if (!_enabled) return;
+    await _fa.logEvent(name: taken ? 'call_taken' : 'call_untaken', parameters: <String, Object>{'call_id': callId});
+  }
+
+  static Future<void> chatReported(String reason) async {
+    if (!_enabled) return;
+    await _fa.logEvent(name: 'chat_reported', parameters: <String, Object>{'reason': reason});
+  }
+
+  static Future<void> inviteShared() async {
+    if (!_enabled) return;
+    await _fa.logEvent(name: 'invite_shared');
+  }
+
+  static Future<void> tourFinished(bool skipped) async {
+    if (!_enabled) return;
+    await _fa.logEvent(name: 'welcome_tour', parameters: <String, Object>{'skipped': skipped ? 1 : 0});
+  }
+
+  static Future<void> reviewPromptShown() async {
+    if (!_enabled) return;
+    await _fa.logEvent(name: 'review_prompt_shown');
+  }
 }
 
 /// Lightweight provider so screens can call analytics via Riverpod when

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/services/growth_service.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/models/direction_record_model.dart';
@@ -28,6 +30,7 @@ class DeskPerformanceCard extends ConsumerWidget {
       data: (o) {
         final DeskPerformance? p = o.performance;
         final DeskDirection? d = o.deskDirection;
+        if (d != null) GrowthService.maybeAskForReview(d); // once per session, after a recent Hit
         final bool hasTrades = p != null && p.totalTrades > 0;
         if (!hasTrades && d == null) return const SizedBox.shrink();
 

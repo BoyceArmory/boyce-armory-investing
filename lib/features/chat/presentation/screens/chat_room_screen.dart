@@ -10,6 +10,7 @@ import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/models/user_model.dart';
 import '../../../../core/providers/auth_state_provider.dart';
 import '../../../../core/routing/route_paths.dart';
+import '../../../../core/services/analytics_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/error_state.dart';
@@ -547,6 +548,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
             messageId: m.id,
             reason: reason,
           );
+      AnalyticsService.chatReported(reason);
       if (!mounted) return;
       context.showSnack('Thanks. The team will review it within 24 hours.');
       final bool? block = await showDialog<bool>(

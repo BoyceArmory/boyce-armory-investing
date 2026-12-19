@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/providers/auth_state_provider.dart';
 import '../../../../core/routing/route_paths.dart';
+import '../../../../core/services/analytics_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/animations/fade_slide_in.dart';
 import '../../../../shared/buttons/primary_button.dart';
@@ -417,6 +418,7 @@ class _CompletionSection extends ConsumerWidget {
     await ref
         .read(lessonProgressServiceProvider)
         .markCompleted(user.uid, lesson.id);
+    await AnalyticsService.lessonCompleted(lesson.id);
   }
 
   @override
