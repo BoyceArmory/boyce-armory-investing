@@ -109,3 +109,5 @@ Related code:
 - 2026-12-19 · Claude: welcome tour, rating prompt after a recent Hit, Invite a friend, usage events; added in_app_review + share_plus (7daa451). Still 2.7.1+34 (not released yet).
 
 - Dec 19 2026 (phase 2 cards): open-call progress bar (wrong-if to hit line, time left), event chips (earnings, Fed/CPI from lib/core/data/macro_calendar.dart, update each December), Day/Swing agree chip, rule record chip (all tickers, 'collecting' under 30), steadier art (art.day/week from backend), 5m sparkline and live levels panel from ticker_outlooks.live (Pulse), Scanner summary line + filters + list view, Call guard toggle (callGuard, off by default). Swing window end skips weekends but not market holidays.
+
+- Dec 19 2026: price alerts on the ticker page (PriceAlertsPanel, features/scanner/data/price_alerts.dart) via backend /api/price-alerts; one push when touched, then off.

@@ -12,6 +12,7 @@ import '../../data/taken_calls.dart';
 import '../providers/outlook_providers.dart';
 import '../widgets/call_extras.dart';
 import '../widgets/outlook_card.dart';
+import '../widgets/price_alerts_panel.dart';
 
 /// Dec 17 2026: tap-through for an Outlook card. Dec 18: direction calls
 /// first (UP / DOWN, the window, how each call type has done vs the
@@ -63,6 +64,8 @@ class OutlookDetailScreen extends ConsumerWidget {
                   callPrice: o.directionLatest.values.where((DirectionCall c) => c.isOpen).firstOrNull?.price,
                 ),
               ],
+              const SizedBox(height: 12),
+              PriceAlertsPanel(symbol: o.symbol, price: o.live?.price ?? o.price),
               const SizedBox(height: 14),
               const _SectionTitle('DIRECTION CALLS'),
               _DirectionSection(o: o),
