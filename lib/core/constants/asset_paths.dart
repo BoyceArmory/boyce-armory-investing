@@ -59,6 +59,18 @@ class AssetPaths {
       '${learnDir}the_greeks_delta_theta_gamma.png';
   // Position-sizing hero (filename keeps the user's spelling).
   static const String learnPositionSizing = '${learnDir}postion_sizing.png';
+  // Lesson diagrams added Dec 19 2026 (direction-call era).
+  static const String learnDirectionCard = '${learnDir}direction_card.png';
+  static const String learnDayVsSwing = '${learnDir}day_vs_swing.png';
+  static const String learnTrackRecord = '${learnDir}track_record.png';
+  static const String learnDirectionToTrade = '${learnDir}direction_to_trade.png';
+  static const String learnOptionLiquidity = '${learnDir}option_liquidity.png';
+  static const String learnDebitSpread = '${learnDir}debit_spread.png';
+  static const String learnRsiMacd = '${learnDir}rsi_macd.png';
+  static const String learnRelativeStrength = '${learnDir}relative_strength.png';
+  static const String learnGaps = '${learnDir}gaps.png';
+  static const String learnMultiTimeframe = '${learnDir}multi_timeframe.png';
+  static const String learnAtrStops = '${learnDir}atr_stops.png';
 
   // --- Quick-action button artwork ---
   // btnHotTrades removed Aug 2026 along with the Hot Trades tab/screen.

@@ -10,6 +10,7 @@ import '../../../../shared/widgets/premium_card.dart';
 import '../../../../shared/widgets/premium_gate.dart';
 import '../../../../shared/widgets/section_header.dart';
 import '../../data/lesson_models.dart';
+import '../../data/lesson_progress_service.dart';
 import '../providers/lesson_providers.dart';
 import '../widgets/learn_pill.dart';
 import '../widgets/track_style.dart';
@@ -250,14 +251,21 @@ class _SearchBox extends StatelessWidget {
   }
 }
 
-class _LearningPathCard extends StatelessWidget {
+class _LearningPathCard extends ConsumerWidget {
   const _LearningPathCard({required this.section});
   final LearnSection section;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final TrackStyle ts = TrackStyle.forTrack(section.track);
     final TextTheme tt = Theme.of(context).textTheme;
+    final Set<String> doneIds = ref.watch(completedLessonsProvider).maybeWhen(
+          data: (Set<String> s) => s,
+          orElse: () => const <String>{},
+        );
+    final int done =
+        section.lessons.where((LearnLesson l) => doneIds.contains(l.id)).length;
+    final int total = section.lessons.length;
 
     return PremiumCard(
       onTap: () =>
@@ -288,20 +296,38 @@ class _LearningPathCard extends StatelessWidget {
                   style: tt.bodyMedium,
                 ),
                 const SizedBox(height: 10),
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
                   children: <Widget>[
                     LearnPill(
                       label: '${section.lessons.length} lessons',
                       color: AppColors.bullish,
                     ),
-                    if (section.featuredCount > 0) ...<Widget>[
-                      const SizedBox(width: 6),
+                    if (section.featuredCount > 0)
                       LearnPill(
                         label: '${section.featuredCount} featured',
                         color: AppColors.gold,
                       ),
-                    ],
+                    LearnPill(
+                      label: done == total ? 'Path complete' : '$done/$total done',
+                      color: done == total
+                          ? AppColors.bullish
+                          : AppColors.textSecondary,
+                    ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: total == 0 ? 0 : done / total,
+                    minHeight: 5,
+                    backgroundColor: AppColors.textTertiary.withValues(alpha: 0.2),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      done == total ? AppColors.bullish : ts.color,
+                    ),
+                  ),
                 ),
               ],
             ),

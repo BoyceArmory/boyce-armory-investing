@@ -13,32 +13,23 @@ const List<LearnSection> learnSections = <LearnSection>[
     lessons: <LearnLesson>[
       LearnLesson(
         id: 'how-to-read-alerts',
-        title: 'How to Read a Boyce Armory Trade Card',
+        title: 'How to Read a Boyce Armory Scanner Card',
         summary:
-            'Every part of the card has a job. This lesson walks the entire card top to bottom so nothing on it is mystery.',
+            'One card per ticker, always on screen. The artwork, the tab and the call box each tell you something. Here is the whole card, top to bottom.',
         featured: true,
-        imageAssetPath: AssetPaths.learnHowToReadAlerts,
-        imageTitle: 'Trade card anatomy',
+        imageAssetPath: AssetPaths.learnDirectionCard,
+        imageTitle: 'Scanner card anatomy',
         bullets: <String>[
-          'TOP-RIGHT eyebrow: HOT TRADE means the team or scanner promoted this; ADMIN PICK pill = hand-picked by us, no pill = scanner-detected.',
-          'MODE PILL (DAY / SWING / LEAPS): the timeframe the setup is built for. Mismatch your timeframe and the trade plan stops working.',
-          'GRADE BADGE (A+ / A / B+ / B): conviction tier. A+ requires 95+ score AND 4-of-6 conviction lanes to fire; A is 88+; B is 78+. Below B doesn\'t alert.',
-          'SCORE (0–100): raw quality measure. Two A-grade alerts at score 88 vs 92 are meaningfully different — higher = cleaner setup, less is being forgiven by the grader.',
-          'CONFIDENCE: a derived 0–100 that blends grade + setup edge from backtest. It\'s the single number you check if you only check one number.',
-          'ENTRY / TARGET / STOP: the plan in advance. Entry is where to take the trade, target is the first take-profit, stop is where the thesis is broken. If price hits stop, the alert was wrong.',
-          'R-MULTIPLE (+X.XR): reward divided by risk. +2.0R means the target pays you twice what the stop costs you. Below +1.5R is usually skippable.',
-          'CURRENT PRICE / VOLUME / DAY %: live snapshot at the time the card was published. If current price has already passed the target by the time you see the card, it\'s late.',
-          'WHY THIS STOCK: a one-paragraph narrative explaining the setup in plain English — what the catalyst is, what makes this ticker stand out today.',
-          'WHY THIS FIRED: the trigger snapshot — RSI, MACD, MTF (multi-timeframe alignment), VWAP, EMA stack. These are the technical signals the scanner saw before firing.',
-          'HOW THIS SETUP WORKS: educational copy for the detector kind. Same setup type will always show the same copy here — it\'s the playbook.',
-          'PLAN ROW: a clean three-cell strip showing Entry / Target / Stop side by side. The visual you trade from.',
-          'ACTION BAR: Took / Watching / Pass buttons. These feed the learning loop — your real engagement makes the scanner smarter over time.',
-          'WATCHLIST STAR: tap to add the ticker to your watchlist. Filter Hot Trades to your watchlist with the chip below the mode tabs.',
-          'CHART BUTTON: opens the in-app candle chart for the ticker with entry / target / stop overlay lines pre-drawn.',
-          'FOOTER (timestamp, win-rate chip, MTF tag): timestamp tells you how old the alert is; the win-rate chip shows backtest edge for THIS detector; MTF tag confirms the higher timeframe agrees.',
+          'GREEN BULL ARTWORK: the trend read for this ticker is up right now. RED BEAR ARTWORK: the trend read is down.',
+          'DAY / SWING TABS: Day shows the call for today (decided on the 10:00 ET bar). Swing shows the call for the next 10 trading days.',
+          'DIRECTION CALL: UP or DOWN. That is the whole call. The scanner does not pick an option, a strike or a target for you.',
+          'CALLED FROM: the stock price when the call was made. Every result is measured from this price.',
+          'STATUS: Open while the window is still running, then Hit, Miss or Flat once it closes.',
+          "HIT X OF Y: how many of this ticker's graded calls went the called way. Small numbers mean little; wait for a real sample.",
+          "TAP THE CARD for the why: which signals agreed, the call history, and how this ticker's calls have done against the baseline.",
         ],
         body:
-            'A trade card is dense by design — everything we know about a setup is on one screen so you never have to dig. Here is the order I read every card in:\n\n1) Eyebrow first. HOT TRADE or scanner card? Is the ADMIN PICK pill visible? That tells me whether this came from the team\'s hand or from the algorithm.\n\n2) Mode + Grade. SWING / LEAPS sets my mental timeframe. A+ vs B is the conviction floor — I size A+ bigger than B unless something on the chart shouts otherwise.\n\n3) The plan row. Entry → Target → Stop. If those three numbers don\'t make sense relative to each other, I skip. Usually I want +1.5R minimum.\n\n4) Why this stock. The narrative tells me the WHY. If it\'s a sector rotation play, I check the sector heatmap on home.\n\n5) Why this fired. The trigger snapshot is the WHAT — what the scanner actually saw. Multi-timeframe confirmation (MTF tag in the footer) is the most underrated chip on the card.\n\n6) Action. Took / Watching / Pass. Every tap feeds the learning loop, so it\'s worth being honest. If I pass, I tap Pass. The scanner learns from your real engagement.\n\nTwo last tips. First, the FOOTER win-rate chip is THE single best lens for "is this detector working lately?" — it\'s backtest edge, not vibes. Second, the score number matters more than people think. An A+ at 95 and an A+ at 99 are NOT the same trade. Train your eye on it.',
+            'Read the card in this order. First the artwork: is the trend up or down? Second the tab: are you trading today or the next two weeks? Third the call box: is there an open call, which way, and from what price? If the stock is already far past the called-from price, you are late, and late entries are how a correct call still loses money. Last, check the record: a ticker that hits 7 of 10 is a different animal from one that hits 1 of 2. The card gives you the direction. Your job is the entry, the size and the exit.',
       ),
       LearnLesson(
         id: 'how-markets-work',
@@ -100,7 +91,7 @@ const List<LearnSection> learnSections = <LearnSection>[
   LearnSection(
     id: 'options',
     title: 'Options 101',
-    subtitle: 'Calls, puts, strikes, expirations - in plain English.',
+    subtitle: 'Calls, puts, strikes and expirations in plain English - for your own option trades.',
     track: LearnTrack.options,
     lessons: <LearnLesson>[
       LearnLesson(
@@ -217,6 +208,70 @@ const List<LearnSection> learnSections = <LearnSection>[
         ],
         body:
             'You don\'t need to compute gamma exposure yourself — sites like SpotGamma track it and publish daily levels. What you DO need to know: same setup chart, same RSI, same MACD will play very differently in a short-gamma vs long-gamma regime. Tuesdays/Wednesdays right before monthly OPEX are usually dampened (long gamma); the Friday after is usually choppy as positioning resets.',
+      ),
+      LearnLesson(
+        id: 'option-liquidity',
+        title: 'Liquidity: Spreads, Volume and Open Interest',
+        summary:
+            'An option you cannot get out of cleanly is a trap. Three numbers tell you whether a contract is easy to trade.',
+        imageAssetPath: AssetPaths.learnOptionLiquidity,
+        imageTitle: 'Reading the spread',
+        bullets: <String>[
+          'BID-ASK SPREAD: the gap between what buyers pay and sellers ask. On liquid names it is a few cents; on thin ones it can be 10%+ of the price.',
+          'VOLUME: contracts traded today. Higher means more people are active right now.',
+          'OPEN INTEREST: contracts that are still open. Higher means more people to trade with later.',
+          'Rule of thumb: prefer spreads under about 5% of the option price, with open interest in the hundreds or more.',
+          'Big names (SPY, QQQ, AAPL, NVDA) are usually very liquid. Far strikes and far dates are usually not.',
+        ],
+        body:
+            'If an option is bid \$1.00 and asked \$1.20, buying at the ask and selling at the bid loses 20 cents - that is 17% gone with the stock not moving at all. Liquid contracts keep that cost tiny. Before you trade, look at the spread first, then volume and open interest. If any of them looks thin, move to a closer strike or a more common expiration.',
+      ),
+      LearnLesson(
+        id: 'exercise-assignment',
+        title: 'Exercise, Assignment and Expiration Day',
+        summary:
+            'What actually happens if you hold an option until it expires - and why most traders sell before that.',
+        bullets: <String>[
+          'Exercise: the option owner uses the right to buy (call) or sell (put) 100 shares at the strike.',
+          'Most brokers automatically exercise options that are in the money at expiration, even by a penny.',
+          'Automatic exercise of one call means buying 100 shares. Make sure you could afford that, or close the option first.',
+          'Options that expire out of the money simply disappear - you lose what you paid.',
+          'Selling the option before expiration captures its remaining value and avoids all of this.',
+        ],
+        body:
+            "Buying an option gives you a right, not an obligation, so you are never forced to do anything before expiration. The danger is the last day: an in-the-money call held into the close can turn into 100 shares, a large position you may not want or be able to fund. Most retail traders close or roll before the final day. Check your broker's cutoff times - many stop accepting orders on expiring options before the 4 p.m. close.",
+      ),
+      LearnLesson(
+        id: 'debit-spreads',
+        title: 'Debit Spreads: Cheaper Direction Trades',
+        summary:
+            'Buy one option, sell a further one. You pay less, risk less, and cap your upside. A clean way to trade a direction call.',
+        imageAssetPath: AssetPaths.learnDebitSpread,
+        imageTitle: 'Call debit spread payoff',
+        bullets: <String>[
+          'Call debit spread (bullish): buy a call, sell a higher-strike call with the same expiration.',
+          'Put debit spread (bearish): buy a put, sell a lower-strike put with the same expiration.',
+          'Max loss = what you paid. Max gain = the width between strikes minus what you paid.',
+          'The sold option cuts the cost and softens time decay and volatility drops.',
+          'Best when you expect a move to a level, not a moonshot.',
+        ],
+        body:
+            'Example: a stock is at \$100 and you expect UP. Buy the \$100 call for \$4.00 and sell the \$105 call for \$1.50. You pay \$2.50. If the stock finishes at \$105 or higher, the spread is worth \$5.00 - double your money. Below \$100, you lose the \$2.50. A plain call would have cost \$4.00 and needed a bigger move to do the same. Spreads have two legs, so always use a single spread order with a limit price.',
+      ),
+      LearnLesson(
+        id: 'rolling-options',
+        title: 'Rolling a Position',
+        summary:
+            'Rolling means closing one option and opening another - a later date, a different strike, or both - in one move.',
+        bullets: <String>[
+          'Roll OUT: same strike, later expiration. Buys more time when the move is slow.',
+          'Roll UP (calls) or DOWN (puts): lock in some gain by moving the strike toward the new price.',
+          'A roll is two trades. Each one pays the spread, so use a single roll order with a limit.',
+          'Only roll if you would open the new position fresh today. Otherwise, close and move on.',
+          'Rolling a losing trade again and again is just moving the stop.',
+        ],
+        body:
+            'Rolling is a tool, not a rescue. A good roll: your Swing call is still open, the stock is grinding the right way, and your option is running out of days, so you roll out to give it room. A bad roll: the trade is wrong and you keep paying for more time hoping it comes back. Ask one question every time - if I had no position, would I buy this new option right now? If the answer is no, close it.',
       ),
     ],
   ),
@@ -406,6 +461,91 @@ const List<LearnSection> learnSections = <LearnSection>[
           'Exit only when structure breaks, not on noise.',
         ],
       ),
+      LearnLesson(
+        id: 'rsi-macd',
+        title: 'RSI and MACD in Plain English',
+        summary:
+            'Two of the most common momentum indicators. One measures how stretched a move is, the other whether momentum is speeding up or slowing down.',
+        imageAssetPath: AssetPaths.learnRsiMacd,
+        imageTitle: 'RSI and MACD',
+        bullets: <String>[
+          'RSI runs 0 to 100. Above 70 is often called overbought, below 30 oversold.',
+          'In a strong uptrend RSI can stay above 70 for weeks. Overbought is not a sell signal by itself.',
+          'Short RSI settings react fast. Our swing dip rule uses a 2-day RSI under 10 to spot a sharp pullback in an uptrend.',
+          'MACD compares a fast and a slow moving average. Above its signal line = momentum building; below = fading.',
+          'Divergence - price makes a new high while RSI or MACD does not - warns that the move is tiring.',
+        ],
+        body:
+            'Indicators are summaries of price, not crystal balls. Use them to confirm what the chart already shows. A pullback to support with RSI deeply oversold in an uptrend is a stronger case than either one alone. A breakout with MACD rising is healthier than one where MACD is rolling over. If an indicator disagrees with price structure, trust price.',
+      ),
+      LearnLesson(
+        id: 'relative-strength',
+        title: 'Relative Strength vs SPY',
+        summary:
+            'The stocks that hold up when the market dips are usually the ones that lead when it rips. Comparing to SPY shows you which those are.',
+        imageAssetPath: AssetPaths.learnRelativeStrength,
+        imageTitle: 'Strong vs weak vs SPY',
+        bullets: <String>[
+          'Relative strength = how a stock is doing compared with SPY over the same period.',
+          'SPY down 1% and the stock flat = strong. SPY up 1% and the stock flat = weak.',
+          'UP calls work best in stocks that are stronger than SPY. DOWN calls work best in weaker ones.',
+          'Our Day rule checks strength vs SPY as one of its signals before it calls.',
+          'Leadership rotates. Recheck every week, not once a year.',
+        ],
+        body:
+            'Big money does not buy everything at once. It piles into the names it likes most, and that shows up as a stock outperforming the index day after day. When you have a choice between two UP setups, take the one that has been stronger than SPY. When the market sells off, watch which names barely move - those are often next to break out when the selling stops.',
+      ),
+      LearnLesson(
+        id: 'gaps',
+        title: 'Gaps: Gap and Go vs Gap Fill',
+        summary:
+            "A gap is when a stock opens far from yesterday's close. Some gaps keep running, some get filled. The first 30 minutes usually tell you which.",
+        imageAssetPath: AssetPaths.learnGaps,
+        imageTitle: 'Gap and go vs gap fill',
+        bullets: <String>[
+          "Gap up: opens above yesterday's high. Gap down: opens below yesterday's low.",
+          'GAP AND GO: price holds above the open and keeps going, usually on heavy volume and real news.',
+          "GAP FILL: price drifts back to yesterday's close, closing the gap.",
+          'If a gap up loses the opening price and VWAP, the gap fill becomes more likely.',
+          'Our Day calls wait for the 10:00 ET bar for exactly this reason - the first 30 minutes sort the gaps out.',
+        ],
+        body:
+            "Do not chase a gap in the first minutes. The open is when spreads are widest and moves are wildest. Let the first 30 minutes show you whether buyers are defending the gap. Holding above the open and VWAP on strong volume points to continuation. Failing back below both points to a fill. Yesterday's close is the natural target for a fill.",
+      ),
+      LearnLesson(
+        id: 'multi-timeframe',
+        title: 'Multiple Timeframes',
+        summary:
+            'The daily chart tells you the trend. A shorter chart tells you the timing. Trades work best when they agree.',
+        imageAssetPath: AssetPaths.learnMultiTimeframe,
+        imageTitle: 'Daily trend, intraday timing',
+        bullets: <String>[
+          'Use a higher timeframe for direction (daily) and a lower one for the entry (30 minute or hourly).',
+          'Trade in the direction of the higher timeframe. Fighting the daily trend on a 5-minute chart is a coin flip at best.',
+          'Our Swing calls require the stock and SPY to be above their 200-day average before calling UP.',
+          'A Day DOWN call inside a daily uptrend is a pullback, not a new downtrend. Expect it to be shorter.',
+          'When timeframes disagree, size smaller or wait.',
+        ],
+        body:
+            'A stock can be in a clean daily uptrend and still have a rough afternoon. Both are true at once; they just answer different questions. Start every trade by asking what the daily chart says, then zoom in to find a clean entry in that direction. This is also why a Day card and a Swing card on the same ticker can point different ways without either being wrong.',
+      ),
+      LearnLesson(
+        id: 'atr-stops',
+        title: 'ATR: Stops That Fit the Stock',
+        summary:
+            'Every stock has a normal daily range. ATR measures it, so your stop fits the stock instead of being a random number.',
+        imageAssetPath: AssetPaths.learnAtrStops,
+        imageTitle: 'Stops sized to ATR',
+        bullets: <String>[
+          "ATR (Average True Range) = the average size of a day's move, in dollars, usually over 14 days.",
+          'A \$2 stop on a stock with a \$6 ATR will get hit by normal noise. On a \$1 ATR stock it is wide.',
+          'Common starting points: 1 ATR for swing stops, a fraction of ATR for day trades.',
+          'Our grading uses ATR too: a Swing call needs a move of half an ATR to count as a hit.',
+          'When ATR is high, size smaller so the dollar risk stays the same.',
+        ],
+        body:
+            'Fixed-percentage stops ignore how a stock behaves. Tesla and Visa do not move the same amount in a day, so the same 2% stop means very different things. Look up the ATR, set the stop beyond normal noise, then work backward to the position size so the dollar loss is one you can take calmly. Bigger ATR means fewer shares or fewer contracts, not a tighter stop.',
+      ),
     ],
   ),
   LearnSection(
@@ -495,7 +635,7 @@ const List<LearnSection> learnSections = <LearnSection>[
           'Best practice: close positions before earnings, re-enter after the IV crush.',
         ],
         body:
-            'The Boyce Armory scanner flags earnings risk and avoids alerting setups when an earnings event is within the holding window. You can still trade through earnings - but treat it as a separate skill with its own rules, not as a normal swing or day trade. The expected value of buying calls into earnings on a typical large-cap is negative once IV crush is factored in.',
+            'The scanner calls direction only - it does not check the earnings calendar for you. Look up the earnings date before you take a call, and decide in advance whether you will hold through it.',
       ),
       LearnLesson(
         id: 'drawdown-recovery',
@@ -535,7 +675,7 @@ const List<LearnSection> learnSections = <LearnSection>[
           'Best trades come from the runners — but only if you protect the core first.',
         ],
         body:
-            'The hardest skill in trading isn\'t getting in. It\'s getting out. Every trader has stories of options that went +200%, then expired worthless. The fix isn\'t a smarter exit signal — it\'s a mechanical scale-out rule baked in BEFORE you enter. Decide: how many contracts come off at T1, T2, T3? Write it on the alert card. Follow the script. The R-multiple shown on every Boyce Armory alert defines what 1R looks like for that specific trade, which is the trigger for your first partial exit.',
+            'The hardest skill in trading isn\'t getting in. It\'s getting out. Every trader has stories of options that went +200%, then expired worthless. The fix isn\'t a smarter exit signal — it\'s a mechanical scale-out rule baked in BEFORE you enter. Decide: how many contracts come off at T1, T2, T3? Write it down before you enter. Follow the script. 1R is simply the distance from your entry to your stop - that distance is the trigger for your first partial exit.',
       ),
       LearnLesson(
         id: 'three-trade-plans',
@@ -564,72 +704,96 @@ const List<LearnSection> learnSections = <LearnSection>[
         body:
             'Tilt isn\'t a character flaw. It\'s a neurological response to loss aversion and it happens to every trader, every level. The pros have a hard rule: after two consecutive losses OR a single loss bigger than 1.5R, you\'re done for the day. No exceptions. The single most expensive trade in your life will be the third revenge trade after two losses. Walk away — the market is open again tomorrow. The Boyce Armory shadow stats don\'t care if you trade today or not.',
       ),
+      LearnLesson(
+        id: 'small-accounts',
+        title: 'Trading a Small Account',
+        summary:
+            'Under \$5,000, the math is different. Costs, sizing and rules matter more than finding the perfect setup.',
+        bullets: <String>[
+          'Risk a small fixed amount per trade - many traders use 1-2% of the account.',
+          'On a small account, one oversized option trade can undo months of work.',
+          'Spreads and fees take a bigger share of small trades. Stick to liquid names.',
+          "The old \$25,000 pattern day trader rule was replaced by FINRA's new intraday margin standards in June 2026. Brokers phased the change in on their own schedules, so check how yours handles day trades now.",
+          'Cash accounts still have to wait for trades to settle before reusing the money.',
+          'Swing calls are often a better fit than Day calls: fewer trades, less cost, calmer entries.',
+        ],
+        body:
+            'The goal with a small account is to survive long enough to get good. That means small, boring, repeatable risk. A \$3,000 account risking \$45 per trade can take thirty losing trades and still be in the game. The same account putting \$600 into one lottery-ticket option can be half gone by Friday. Build the habit first; the account grows with it.',
+      ),
+      LearnLesson(
+        id: 'paper-trading',
+        title: 'Paper Trading First',
+        summary:
+            'Practice with fake money on real calls. It costs nothing and shows you whether your plan works before your money is on the line.',
+        bullets: <String>[
+          'Most brokers offer a paper (simulated) account with live prices.',
+          "Trade the scanner's calls in paper for at least a few weeks - aim for 20-30 trades.",
+          'Write down entry, exit, size and the reason for each trade, exactly as if it were real.',
+          'Paper fills are kinder than real ones. Assume real trades will fill a bit worse.',
+          'Go live only when your paper results and your discipline both hold up.',
+        ],
+        body:
+            'Paper trading will not teach you how a real loss feels, but it will teach you everything else: whether you follow your rules, whether your exits make sense, and whether your option choices fit the call windows. Treat it seriously. If you cannot follow the plan with fake money, real money will not make it easier. When you do go live, start smaller than your paper size.',
+      ),
     ],
   ),
   LearnSection(
     id: 'execution',
     title: 'Using Boyce Armory',
-    subtitle: 'How to actually use the scanner, alerts, and grading.',
+    subtitle: 'How to use the scanner, the direction calls and the track record.',
     track: LearnTrack.execution,
     lessons: <LearnLesson>[
       LearnLesson(
         id: 'using-the-scanner',
         title: 'How to Use the Boyce Armory Scanner',
         summary:
-            'The scanner does the work of finding setups. Your job is to filter, size, and execute.',
+            'Every ticker on the watchlist has a card that never disappears. The scanner tells you the direction. You decide whether and how to trade it.',
         featured: true,
         bullets: <String>[
-          'Open the Scanner tab during market hours - the list refreshes every minute.',
-          'Each card shows ticker, direction, grade, setup type, entry, stop, and targets.',
-          'Tap any card for the full breakdown: why this stock, what confirms, what invalidates.',
-          'A+ setups also push to your phone. A/B/Watch live in the app only.',
+          'Open the Scanner tab. Every watchlist ticker has a permanent card - nothing to search for.',
+          'The trend read refreshes every 30 minutes during market hours, so the card can flip from bull to bear on a reversal.',
+          'Day calls are made on the 10:00 ET bar, after the first 30 minutes of trading show their hand.',
+          'Swing calls come from the daily chart: a dip in an uptrend, or a squeeze breaking out.',
+          'Only a short list of the strongest rules sends a push. Everything else is still on the card and in the track record.',
+          'No call on a ticker today is normal. The scanner only calls when its rules line up.',
         ],
         body:
-            'The scanner is not a buy button. It is a filter. It compresses thousands of tickers into a short list of setups that meet our criteria right now. You still pick which ones fit your style, account size, and risk tolerance. A great scanner with bad execution still loses money. Use the alerts as starting points, not commands.',
+            'The scanner is not a buy button. It is a filter that answers one question for each ticker: up or down, for today or for the next two weeks. That is deliberate - picking the option is where most of the risk lives, and that choice depends on your account, your timeframe and your risk. Use the card to know the direction, use the track record to know how much to trust that rule on that ticker, and use your own plan for the rest.',
       ),
       LearnLesson(
-        id: 'grade-meaning',
-        title: 'A+, A, B, Watch - What the Grades Mean',
+        id: 'direction-calls',
+        title: 'UP or DOWN: What a Direction Call Means',
         summary:
-            'Every alert gets a letter grade. Higher grade = cleaner setup, not bigger gain.',
+            'A direction call says which way the stock should close at the end of its window. It is graded honestly - including the misses.',
         featured: true,
         bullets: <String>[
-          'A+ (90-100): every box checked - trend, volume, structure, market context. Rare. Pushes to your phone.',
-          'A (80-89): strong setup, one minor confirmation missing. Visible in app, no push.',
-          'B (70-79): tradeable but needs your own confirmation. Visible in app.',
-          'Watch (60-69): forming, not confirmed. Watch the level.',
+          'UP means the stock should close higher than the called-from price when the window ends. DOWN means lower.',
+          "A Day call's window is today's close. A Swing call's window is 10 trading days.",
+          'HIT: the stock closed the called way by more than a small threshold (a fraction of its normal daily move, called ATR).',
+          'MISS: it closed the wrong way by more than that threshold.',
+          'FLAT: it barely moved. Flat is not a win and not a loss - it is recorded so the hit rate stays honest.',
+          'The call is about the close at the end of the window, not every wiggle in between.',
         ],
         body:
-            'Grade is about setup quality, not profit potential. A B-grade breakout in a strong stock can outperform an A+ in a choppy one. Treat grades as confidence in the setup mechanics, not predictions about return. Over a large sample, A+ trades win more often than A, which win more often than B. Single trades can do anything.',
+            "Why a threshold? A stock that closes up 2 cents did not really go up - that is noise. So a Day call needs a move of at least a tenth of the stock's normal daily range, and a Swing call needs half a day's range over the 10 days. That keeps lucky pennies from padding the record. The scanner also records the biggest move for the call and the biggest move against it during the window, which tells you how much heat a correct call can still put you through.",
       ),
       LearnLesson(
-        id: 'swing-vs-leap',
-        title: 'Swing vs LEAP',
+        id: 'day-vs-swing',
+        title: 'Day vs Swing Calls',
         summary:
-            'Two scanners, two time horizons. Pick the one that fits your life.',
+            "Same ticker, two clocks. Day calls end at today's close. Swing calls run 10 trading days. Pick the one that fits your schedule.",
         featured: true,
+        imageAssetPath: AssetPaths.learnDayVsSwing,
+        imageTitle: 'Day vs Swing at a glance',
         bullets: <String>[
-          'Swing: days to weeks. Check the app once or twice a day.',
-          'LEAP: months to 1-2 years. Set it and forget it; check weekly.',
-          'You can follow both - or just one. There is no wrong choice.',
+          "DAY: made at 10:00 ET from the 30-minute chart. It needs heavy opening volume and three signals agreeing (VWAP, today's open, yesterday's close, strength vs SPY).",
+          "DAY calls end at today's close. If you cannot watch the market during the day, skip them.",
+          'SWING: made from the daily chart. Either a dip in a stock that is in an uptrend, or a tight squeeze breaking out.',
+          'SWING calls run 10 trading days. Check once or twice a day.',
+          'The two can disagree. A stock can be DOWN for today and still UP for the swing. They answer different questions.',
         ],
         body:
-            'Swing is the realistic choice for most users - holds last days, you check twice a day, and the setup either works or hits the stop. LEAPs are for long-term thesis trades - low maintenance, but you tie up capital longer.',
-      ),
-      LearnLesson(
-        id: 'scaling-out',
-        title: 'Scaling Out: T1, T2, T3',
-        summary:
-            'Every alert has three targets. You sell into strength, not all at once.',
-        featured: true,
-        bullets: <String>[
-          'T1 = 1R (matches your risk). Sell 1/3 of position, lock in profit, move stop to breakeven.',
-          'T2 = 2R. Sell another 1/3. Now any further move is house money.',
-          'T3 = 3R. Sell the rest, or trail the stop to ride a runner.',
-          'You almost never get T3. The goal is to bank consistent T1/T2 winners.',
-        ],
-        body:
-            'Selling all-or-nothing is how good trades become bad ones. The market hits your target, you do not take it because "it might go higher," it reverses, you exit at breakeven or worse. Scaling out forces you to bank profit while keeping skin in the game. Over 100 trades, a scaled-out trader almost always beats an all-in trader using the same signals.',
+            'Most people should start with Swing. You do not need to be glued to the screen, a bad open does not decide the trade, and you have time to place a calm limit order. Day calls are for people who can watch the market from 10 a.m. to the close and are disciplined enough to be out by 4 p.m. If you trade options on a Day call, remember the option has to pay for itself in a single session.',
       ),
       LearnLesson(
         id: 'order-types',
@@ -708,6 +872,56 @@ const List<LearnSection> learnSections = <LearnSection>[
         ],
         body:
             'Chat is meant to be useful, not noisy. The mute-per-room toggle is the most underrated tool in there — if you are deep in a trade and do not want ADMIN BUYS screenshots buzzing for the next 30 minutes, mute the room. The unread badge still shows, so you can catch up at your pace.\n\n@mentions are the opposite — they explicitly cut through. If someone tags you specifically, you get a push titled "@Sender mentioned you" even if the room itself is busy. Admins can broadcast @everyone, which fires a separate push to every active phone (still subject to each user\'s mute settings).\n\nThe search sheet is room-scoped on purpose. It only filters messages currently streamed into the room — meaning the last ~100 — but those load as soon as you open the room, so search is instant. For older history, scroll the room.\n\nFinally, a note on the badge counts. They are capped at 99 client-side so the chip stays readable. If you see 99+ for a long time, that just means real activity — not a stuck counter. Tap "Mark all read" or open each room to clear.',
+      ),
+      LearnLesson(
+        id: 'reading-track-record',
+        title: 'Reading the Track Record',
+        summary:
+            'Every call the scanner makes is graded and kept, misses included. Here is how to read it without fooling yourself.',
+        imageAssetPath: AssetPaths.learnTrackRecord,
+        imageTitle: 'Hit rate vs baseline',
+        bullets: <String>[
+          'HIT RATE: share of graded calls that went the called way.',
+          'BASELINE: what you would get by always guessing UP (or DOWN). Day calls have a baseline around 42%; swing UP calls around 49%.',
+          'A rule only has an edge if it beats its baseline. 55% sounds good; it is only good if the baseline is lower.',
+          'MOVE FOR / AGAINST: the average best move in the called direction and the average worst move against it.',
+          'Under 30 graded calls, the verdict says "Collecting". That is not modesty - small samples lie.',
+        ],
+        body:
+            'A coin flipped ten times can easily land heads seven times. That is why the app will not call a rule good until it has at least 30 graded calls. Compare every hit rate to its baseline, not to 50%. And read the move sizes: if the average move against you is bigger than the average move for you, a high hit rate can still lose money once you add option decay and spreads.',
+      ),
+      LearnLesson(
+        id: 'direction-to-trade',
+        title: 'Turning a Direction Call Into a Trade',
+        summary:
+            'The scanner gives you the direction and the window. You choose the vehicle, the size and the exit. Here is a simple framework.',
+        imageAssetPath: AssetPaths.learnDirectionToTrade,
+        imageTitle: 'From call to trade',
+        bullets: <String>[
+          'Match the vehicle to the window: shares work for any call; options need enough time to survive the window.',
+          'For a Swing call (10 trading days), pick an expiration well past the window so time decay does not eat the move.',
+          'For a Day call, the trade has to work today. Short-dated options decay fastest - size smaller.',
+          'Higher delta (in or near the money) tracks the stock more closely. Cheap far out-of-the-money options need a big move.',
+          'Decide your stop before you enter: a price where you are wrong, or a maximum dollar loss.',
+          'Use limit orders. Wide option spreads can cost you before the stock moves at all.',
+        ],
+        body:
+            'This is education, not advice for your account. The idea is simple: the direction call answers which way, the window answers how long, and the option you choose has to fit both. A correct UP call that takes 8 days to play out will still lose money in a 3-day option if the stock waits until day 4. Give the trade more time than the window, keep size small enough that a miss is boring, and write the exit down before you enter.',
+      ),
+      LearnLesson(
+        id: 'when-card-flips',
+        title: 'When the Card Flips',
+        summary:
+            'The trend read updates every 30 minutes. Sometimes a bull card turns bear while you are in a trade. Here is what that does and does not mean.',
+        bullets: <String>[
+          'The artwork shows the current trend read. The direction call is fixed at the moment it was made.',
+          'A flip does not cancel an open call. The call is still graded at the end of its window.',
+          'A flip is information: momentum turned. Check whether price has reached your stop.',
+          'Do not flip your position just because the card flipped. That is how one loss becomes two.',
+          'If a flip keeps happening on a ticker, the stock is chopping. Chop is where direction trades bleed.',
+        ],
+        body:
+            'Think of the card art as the weather and the call as your flight plan. A storm rolling in is worth knowing about, but you do not abandon the plan on every cloud. Your stop is the line that decides. If price is fine and the card flipped, you may tighten your stop. If price has hit your stop, you are out regardless of what the card says.',
       ),
     ],
   ),

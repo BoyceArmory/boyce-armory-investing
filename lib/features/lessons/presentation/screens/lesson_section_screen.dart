@@ -8,6 +8,7 @@ import '../../../../shared/animations/fade_slide_in.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/premium_card.dart';
 import '../../data/lesson_models.dart';
+import '../../data/lesson_progress_service.dart';
 import '../providers/lesson_providers.dart';
 import '../widgets/learn_pill.dart';
 import '../widgets/track_style.dart';
@@ -169,7 +170,7 @@ class _QuickStartCard extends StatelessWidget {
   }
 }
 
-class _LessonCard extends StatelessWidget {
+class _LessonCard extends ConsumerWidget {
   const _LessonCard({
     required this.section,
     required this.lesson,
@@ -203,8 +204,11 @@ class _LessonCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final Color accent = lesson.featured ? AppColors.gold : style.color;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool done = ref.watch(isLessonCompletedProvider(lesson.id));
+    final Color accent = done
+        ? AppColors.bullish
+        : (lesson.featured ? AppColors.gold : style.color);
     final TextTheme tt = Theme.of(context).textTheme;
 
     return PremiumCard(
@@ -229,7 +233,9 @@ class _LessonCard extends StatelessWidget {
                   border: Border.all(color: accent.withValues(alpha: 0.4)),
                 ),
                 child: Icon(
-                  lesson.featured ? Icons.star : Icons.play_arrow,
+                  done
+                      ? Icons.check
+                      : (lesson.featured ? Icons.star : Icons.play_arrow),
                   color: accent,
                   size: 22,
                 ),
@@ -264,7 +270,7 @@ class _LessonCard extends StatelessWidget {
                   border: Border.all(color: accent.withValues(alpha: 0.6)),
                 ),
                 child: Text(
-                  'START',
+                  done ? 'DONE' : 'START',
                   style: TextStyle(
                     color: accent,
                     fontWeight: FontWeight.w800,

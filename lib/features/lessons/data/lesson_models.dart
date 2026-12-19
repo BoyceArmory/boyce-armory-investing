@@ -64,3 +64,22 @@ class LearnLesson extends Equatable {
         imageTitle,
       ];
 }
+
+/// One multiple-choice check question shown at the end of a lesson.
+class LessonQuizQuestion extends Equatable {
+  const LessonQuizQuestion({
+    required this.prompt,
+    required this.options,
+    required this.correctIndex,
+    required this.explanation,
+  });
+
+  final String prompt;
+  final List<String> options;
+  final int correctIndex;
+  final String explanation;
+
+  @override
+  List<Object?> get props =>
+      <Object?>[prompt, options, correctIndex, explanation];
+}

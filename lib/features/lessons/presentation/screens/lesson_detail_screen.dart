@@ -12,6 +12,7 @@ import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/premium_card.dart';
 import '../../data/lesson_models.dart';
 import '../../data/lesson_progress_service.dart';
+import '../../data/lesson_quizzes.dart';
 import '../providers/lesson_providers.dart';
 import '../widgets/learn_pill.dart';
 import '../widgets/track_style.dart';
@@ -204,12 +205,7 @@ class _Body extends StatelessWidget {
         const SizedBox(height: 22),
         FadeSlideIn(
           delay: const Duration(milliseconds: 280),
-          child: PrimaryButton(
-            label: 'MARK COMPLETE',
-            icon: Icons.check_circle_outline,
-            onPressed: () =>
-                context.showSnack('Lesson marked complete'),
-          ),
+          child: _CompletionSection(lesson: lesson),
         ),
       ],
     );
@@ -399,6 +395,282 @@ class _LessonImageCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// End-of-lesson block. Lessons with a quiz are completed by passing it
+/// (2 of 3 correct); lessons without one get a working MARK COMPLETE
+/// button. Both write to `users/{uid}.completedLessons`.
+class _CompletionSection extends ConsumerWidget {
+  const _CompletionSection({required this.lesson});
+  final LearnLesson lesson;
+
+  Future<void> _markComplete(BuildContext context, WidgetRef ref) async {
+    final user = ref.read(currentFirebaseUserProvider);
+    if (user == null) {
+      context.showSnack('Sign in to save your progress');
+      return;
+    }
+    await ref
+        .read(lessonProgressServiceProvider)
+        .markCompleted(user.uid, lesson.id);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool done = ref.watch(isLessonCompletedProvider(lesson.id));
+    final List<LessonQuizQuestion>? quiz = lessonQuizzes[lesson.id];
+    if (quiz == null || quiz.isEmpty) {
+      return PrimaryButton(
+        label: done ? 'COMPLETED' : 'MARK COMPLETE',
+        icon: done ? Icons.check_circle : Icons.check_circle_outline,
+        onPressed: done
+            ? null
+            : () async {
+                await _markComplete(context, ref);
+                if (context.mounted) {
+                  context.showSnack('Lesson marked complete');
+                }
+              },
+      );
+    }
+    return _QuizCard(
+      key: ValueKey<String>('quiz_${lesson.id}'),
+      questions: quiz,
+      alreadyDone: done,
+      onPassed: () => _markComplete(context, ref),
+    );
+  }
+}
+
+class _QuizCard extends StatefulWidget {
+  const _QuizCard({
+    super.key,
+    required this.questions,
+    required this.alreadyDone,
+    required this.onPassed,
+  });
+  final List<LessonQuizQuestion> questions;
+  final bool alreadyDone;
+  final Future<void> Function() onPassed;
+
+  @override
+  State<_QuizCard> createState() => _QuizCardState();
+}
+
+class _QuizCardState extends State<_QuizCard> {
+  late List<int?> _picked;
+  bool _reported = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reset();
+  }
+
+  void _reset() {
+    _picked = List<int?>.filled(widget.questions.length, null);
+    _reported = false;
+  }
+
+  int get _answered => _picked.where((int? p) => p != null).length;
+  int get _correct {
+    int n = 0;
+    for (int i = 0; i < widget.questions.length; i++) {
+      if (_picked[i] == widget.questions[i].correctIndex) n++;
+    }
+    return n;
+  }
+
+  int get _passMark => (widget.questions.length * 2 / 3).ceil();
+
+  Future<void> _pick(int q, int option) async {
+    if (_picked[q] != null) return;
+    setState(() => _picked[q] = option);
+    if (_answered == widget.questions.length &&
+        _correct >= _passMark &&
+        !_reported) {
+      _reported = true;
+      await widget.onPassed();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme tt = Theme.of(context).textTheme;
+    final bool finished = _answered == widget.questions.length;
+    final bool passed = finished && _correct >= _passMark;
+    return PremiumCard(
+      accent: PremiumCardAccent.gold,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.quiz_outlined, color: AppColors.gold, size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'CHECK YOUR UNDERSTANDING',
+                  style: TextStyle(
+                    color: AppColors.gold,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+              if (widget.alreadyDone)
+                const LearnPill(label: 'Completed', color: AppColors.bullish),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Get $_passMark of ${widget.questions.length} right to complete '
+            'this lesson.',
+            style: tt.bodyMedium,
+          ),
+          for (int q = 0; q < widget.questions.length; q++) ...<Widget>[
+            const SizedBox(height: 18),
+            Text(
+              '${q + 1}. ${widget.questions[q].prompt}',
+              style: tt.titleSmall,
+            ),
+            const SizedBox(height: 10),
+            for (int o = 0; o < widget.questions[q].options.length; o++)
+              _OptionTile(
+                text: widget.questions[q].options[o],
+                state: _optionState(q, o),
+                onTap: () => _pick(q, o),
+              ),
+            if (_picked[q] != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  (_picked[q] == widget.questions[q].correctIndex
+                          ? 'Correct. '
+                          : 'Not quite. ') +
+                      widget.questions[q].explanation,
+                  style: tt.bodyMedium?.copyWith(
+                    color: _picked[q] == widget.questions[q].correctIndex
+                        ? AppColors.bullish
+                        : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+          ],
+          if (finished) ...<Widget>[
+            const SizedBox(height: 18),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: (passed ? AppColors.bullish : AppColors.bearish)
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: (passed ? AppColors.bullish : AppColors.bearish)
+                      .withValues(alpha: 0.5),
+                ),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    passed ? Icons.check_circle : Icons.refresh,
+                    color: passed ? AppColors.bullish : AppColors.bearish,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      passed
+                          ? '$_correct of ${widget.questions.length} - lesson complete'
+                          : '$_correct of ${widget.questions.length} - review the lesson and try again',
+                      style: tt.titleSmall,
+                    ),
+                  ),
+                  if (!passed)
+                    TextButton(
+                      onPressed: () => setState(_reset),
+                      child: const Text('RETRY'),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  _OptionState _optionState(int q, int o) {
+    final int? p = _picked[q];
+    if (p == null) return _OptionState.open;
+    if (o == widget.questions[q].correctIndex) return _OptionState.correct;
+    if (o == p) return _OptionState.wrong;
+    return _OptionState.dimmed;
+  }
+}
+
+enum _OptionState { open, correct, wrong, dimmed }
+
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
+    required this.text,
+    required this.state,
+    required this.onTap,
+  });
+  final String text;
+  final _OptionState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color c = switch (state) {
+      _OptionState.correct => AppColors.bullish,
+      _OptionState.wrong => AppColors.bearish,
+      _OptionState.dimmed => AppColors.textTertiary,
+      _OptionState.open => AppColors.gold,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: state == _OptionState.open ? onTap : null,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: c.withValues(
+                alpha: state == _OptionState.open ? 0.06 : 0.12,
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: c.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    text,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: state == _OptionState.dimmed
+                              ? AppColors.textTertiary
+                              : null,
+                        ),
+                  ),
+                ),
+                if (state == _OptionState.correct)
+                  const Icon(Icons.check, color: AppColors.bullish, size: 18),
+                if (state == _OptionState.wrong)
+                  const Icon(Icons.close, color: AppColors.bearish, size: 18),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
