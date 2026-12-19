@@ -78,6 +78,10 @@ class RoutePaths {
   static const String outlookDetail = '/outlook/:symbol';
   static String outlookDetailFor(String symbol) => '/outlook/$symbol';
 
+  /// Dec 19 2026: direction-call track record (Home > Desk Performance).
+  static const String directionRecord = '/direction-record';
+  static const String directionRecordName = 'direction-record';
+
   // Admin
   static const String adminDashboard = '/admin';
   /// Admin notifications inbox — list of every admin_event (new signups,

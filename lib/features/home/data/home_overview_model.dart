@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../core/models/direction_record_model.dart';
+
 /// Coarse market-session label returned by the backend.
 ///   live   — 09:30-16:00 ET, regular session, prices are real-time
 ///   pre    — 04:00-09:30 ET, pre-market, lighter volume
@@ -45,6 +47,7 @@ class HomeOverview extends Equatable {
     this.news = const <NewsItem>[],
     this.events = const <EconEvent>[],
     this.performance,
+    this.deskDirection,
     required this.asOf,
     this.marketStatus = MarketStatus.closed,
   });
@@ -56,6 +59,9 @@ class HomeOverview extends Equatable {
   final List<NewsItem> news;
   final List<EconEvent> events;
   final DeskPerformance? performance;
+
+  /// Dec 19 2026: direction-call summary for the Desk Performance card.
+  final DeskDirection? deskDirection;
   final DateTime asOf;
   final MarketStatus marketStatus;
 
@@ -89,17 +95,20 @@ class HomeOverview extends Equatable {
     final performance = j['performance'] is Map<String, dynamic>
         ? DeskPerformance.fromJson(j['performance'] as Map<String, dynamic>)
         : null;
+    final deskDirection = j['deskDirection'] is Map<String, dynamic>
+        ? DeskDirection.fromJson(j['deskDirection'] as Map<String, dynamic>)
+        : null;
     final asOf = DateTime.tryParse((j['asOf'] ?? '').toString()) ?? DateTime.now();
     final marketStatus = MarketStatusX.fromString(j['marketStatus'] as String?);
     return HomeOverview(
       regime: regime, indices: indices, sectors: sectors, vix: vix,
-      news: news, events: events, performance: performance, asOf: asOf,
+      news: news, events: events, performance: performance, deskDirection: deskDirection, asOf: asOf,
       marketStatus: marketStatus,
     );
   }
 
   @override
-  List<Object?> get props => [regime, indices, sectors, vix, news, events, performance, asOf, marketStatus];
+  List<Object?> get props => [regime, indices, sectors, vix, news, events, performance, deskDirection, asOf, marketStatus];
 }
 
 class NewsItem extends Equatable {
