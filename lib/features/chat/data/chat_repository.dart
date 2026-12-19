@@ -239,6 +239,22 @@ class ChatRepository {
     });
   }
 
+  /// Flag a message for admin review. Reasons: spam, harassment, hate,
+  /// sexual, scam, other.
+  Future<void> reportMessage({
+    required String roomId,
+    required String messageId,
+    required String reason,
+    String? note,
+  }) async {
+    await _api.postJson('/api/chat/report', body: <String, dynamic>{
+      'roomId': roomId,
+      'messageId': messageId,
+      'reason': reason,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+  }
+
   Future<void> deleteMessage({
     required String roomId,
     required String messageId,

@@ -23,10 +23,14 @@ class ChatAvatar extends StatelessWidget {
     final String trimmed = senderName.trim();
     if (trimmed.isEmpty) return 'U';
     final List<String> parts = trimmed.split(RegExp(r'\s+'));
+    // Use grapheme clusters, not UTF-16 code units: a name that starts
+    // with an emoji would otherwise be cut in half and throw
+    // "string is not well-formed UTF-16" when rendered.
     if (parts.length == 1) {
-      return parts.first.substring(0, 1).toUpperCase();
+      return parts.first.characters.first.toUpperCase();
     }
-    return (parts.first[0] + parts.last[0]).toUpperCase();
+    return (parts.first.characters.first + parts.last.characters.first)
+        .toUpperCase();
   }
 
   @override

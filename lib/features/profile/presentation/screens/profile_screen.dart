@@ -458,10 +458,12 @@ class _IdentityCard extends ConsumerWidget {
     final String name = (u?.displayName ?? u?.email ?? 'BA').trim();
     if (name.isEmpty) return 'BA';
     final parts = name.split(RegExp(r'\s+'));
+    // Grapheme-safe (emoji in a name must not be split in half).
     if (parts.length == 1) {
-      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+      return parts.first.characters.take(2).toString().toUpperCase();
     }
-    return (parts.first[0] + parts.last[0]).toUpperCase();
+    return (parts.first.characters.first + parts.last.characters.first)
+        .toUpperCase();
   }
 }
 

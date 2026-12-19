@@ -44,6 +44,10 @@ final StreamProviderFamily<int, String> chatRoomUnreadCountProvider =
     data: (p) => p.lastReadFor(roomId),
     orElse: () => null,
   );
+  final Map<String, String> blocked = lastReadAsync.maybeWhen(
+    data: (p) => p.blocked,
+    orElse: () => const <String, String>{},
+  );
   // No lastRead yet — treat as "everything is read" so first-login
   // users don't see fake unreads. The room enter handler stamps it
   // anyway, so the next message will count correctly.
@@ -53,7 +57,10 @@ final StreamProviderFamily<int, String> chatRoomUnreadCountProvider =
       .streamMessages(roomId, limit: 100)
       .map((messages) {
     final count = messages
-        .where((m) => !m.deleted && m.createdAt.isAfter(lastRead))
+        .where((m) =>
+            !m.deleted &&
+            !blocked.containsKey(m.senderId) &&
+            m.createdAt.isAfter(lastRead))
         .length;
     return count > 99 ? 99 : count;
   });

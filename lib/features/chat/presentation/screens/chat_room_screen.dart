@@ -18,6 +18,7 @@ import '../../../../shared/widgets/premium_gate.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../admin/presentation/providers/admin_providers.dart';
 import '../../data/chat_models.dart';
+import '../../data/chat_prefs_service.dart';
 import '../providers/chat_providers.dart';
 import '../widgets/chat_message_bubble.dart';
 import '../widgets/mention_picker.dart';
@@ -406,6 +407,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   Future<void> _showActionsSheet(ChatMessage m) async {
     final bool canModify = _canModify(m);
     final bool isImage = m.hasImage;
+    final bool isOwn =
+        m.senderId == (ref.read(currentFirebaseUserProvider)?.uid ?? '');
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.carbon,
@@ -429,6 +432,27 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                     _showReactionPicker(m);
                   },
                 ),
+                if (!isOwn) ...<Widget>[
+                  ListTile(
+                    leading: const Icon(Icons.flag_outlined,
+                        color: Colors.orangeAccent),
+                    title: const Text('Report message',
+                        style: TextStyle(color: Colors.orangeAccent)),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _reportMessage(m);
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.block, color: AppColors.bearish),
+                    title: Text('Block ${m.senderName}',
+                        style: const TextStyle(color: AppColors.bearish)),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _blockSender(m);
+                    },
+                  ),
+                ],
                 if (canModify)
                   ListTile(
                     leading: const Icon(Icons.edit, color: AppColors.gold),
@@ -473,6 +497,168 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         );
       },
     );
+  }
+
+  static const List<(String, String)> _kReportReasons = <(String, String)>[
+    ('spam', 'Spam or advertising'),
+    ('harassment', 'Harassment or bullying'),
+    ('hate', 'Hate speech or abuse'),
+    ('sexual', 'Sexual or explicit content'),
+    ('scam', 'Scam or impersonation'),
+    ('other', 'Something else'),
+  ];
+
+  Future<void> _reportMessage(ChatMessage m) async {
+    final String? reason = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.carbon,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (BuildContext c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
+              child: Text(
+                'Why are you reporting this message?',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+            for (final (String id, String label) in _kReportReasons)
+              ListTile(
+                title: Text(label,
+                    style: const TextStyle(color: AppColors.textPrimary)),
+                onTap: () => Navigator.pop(c, id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    try {
+      await ref.read(chatRepositoryProvider).reportMessage(
+            roomId: widget.roomId,
+            messageId: m.id,
+            reason: reason,
+          );
+      if (!mounted) return;
+      context.showSnack('Thanks. The team will review it within 24 hours.');
+      final bool? block = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext c) => AlertDialog(
+          backgroundColor: AppColors.carbon,
+          title: Text('Also block ${m.senderName}?'),
+          content: const Text(
+            'You will no longer see their messages, and their @mentions '
+            'will not notify you.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('NOT NOW'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('BLOCK'),
+            ),
+          ],
+        ),
+      );
+      if (block == true) await _blockSender(m, confirm: false);
+    } catch (e) {
+      if (mounted) context.showSnack('Report failed: $e', isError: true);
+    }
+  }
+
+  Future<void> _blockSender(ChatMessage m, {bool confirm = true}) async {
+    final user = ref.read(currentFirebaseUserProvider);
+    if (user == null || m.senderId.isEmpty || m.senderId == user.uid) return;
+    if (confirm) {
+      final bool? ok = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext c) => AlertDialog(
+          backgroundColor: AppColors.carbon,
+          title: Text('Block ${m.senderName}?'),
+          content: const Text(
+            'Their messages will be hidden for you in every room, and their '
+            '@mentions will not notify you. You can unblock them from the '
+            'Chat screen.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('CANCEL'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('BLOCK'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    try {
+      await ref
+          .read(chatPrefsServiceProvider)
+          .blockUser(user.uid, m.senderId, m.senderName);
+      if (mounted) context.showSnack('${m.senderName} blocked');
+    } catch (e) {
+      if (mounted) context.showSnack('Block failed: $e', isError: true);
+    }
+  }
+
+  /// One-time chat rules agreement (Apple 1.2: users must agree to terms
+  /// with no tolerance for objectionable content before posting).
+  bool _rulesPromptShown = false;
+  Future<void> _maybeShowRules(ChatPrefs prefs) async {
+    if (_rulesPromptShown || prefs.rulesAccepted) return;
+    _rulesPromptShown = true;
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext c) => AlertDialog(
+        backgroundColor: AppColors.carbon,
+        title: const Text('Chat rules'),
+        content: const Text(
+          'Boyce Armory chat has zero tolerance for abusive, hateful, '
+          'sexual, threatening or scam content.\n\n'
+          '- Be respectful.\n'
+          '- No spam, ads or impersonation.\n'
+          '- Nothing here is financial advice.\n\n'
+          'Long-press any message to report it or block its sender. '
+          'Reported content is reviewed within 24 hours, and people who '
+          'break these rules are removed.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('LEAVE'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('I AGREE'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    final user = ref.read(currentFirebaseUserProvider);
+    if (ok == true && user != null) {
+      await ref.read(chatPrefsServiceProvider).acceptRules(user.uid);
+    } else if (ok != true) {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(RoutePaths.chat);
+      }
+    }
   }
 
   Future<void> _showReactionPicker(ChatMessage m) async {
@@ -709,6 +895,16 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final String currentUid = fbUser?.uid ?? '';
 
     final muted = ref.watch(chatRoomMutedProvider(widget.roomId));
+    final ChatPrefs? prefs = ref.watch(chatPrefsProvider).asData?.value;
+    final Map<String, String> blocked = prefs?.blocked ?? const <String, String>{};
+    // Rooms people can post in need the one-time rules agreement.
+    // Admins write the rules, so they are not asked to agree to them.
+    final bool needsRules =
+        !(room?.adminOnly ?? false) && !ref.watch(isAdminProvider);
+    if (prefs != null && needsRules && !prefs.rulesAccepted) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _maybeShowRules(prefs));
+    }
 
     return Scaffold(
       backgroundColor: AppColors.obsidian,
@@ -770,12 +966,19 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                     ),
                   );
                 }
+                final List<ChatMessage> visible = blocked.isEmpty
+                    ? messages
+                    : messages
+                        .where((ChatMessage m) =>
+                            m.senderId == currentUid ||
+                            !blocked.containsKey(m.senderId))
+                        .toList();
                 return ListView.builder(
                   reverse: true,
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  itemCount: messages.length,
+                  itemCount: visible.length,
                   itemBuilder: (BuildContext c, int i) {
-                    final ChatMessage m = messages[i];
+                    final ChatMessage m = visible[i];
                     return ChatMessageBubble(
                       message: m,
                       currentUid: currentUid,

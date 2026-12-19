@@ -47,6 +47,8 @@ class ChatHomeScreen extends ConsumerWidget {
                   ),
                   if (i < rooms.length - 1) const SizedBox(height: 14),
                 ],
+                const SizedBox(height: 18),
+                const _BlockedUsersLink(),
                 const SizedBox(height: 32),
               ],
             ),
@@ -351,6 +353,91 @@ class _Fallback extends StatelessWidget {
             ),
           ),
           const Icon(Icons.chevron_right, color: AppColors.textTertiary),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// "Blocked users (N)" link under the room list. Opens a sheet where each
+/// blocked person can be unblocked. Hidden when nobody is blocked.
+class _BlockedUsersLink extends ConsumerWidget {
+  const _BlockedUsersLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final Map<String, String> blocked = ref.watch(chatPrefsProvider).maybeWhen(
+          data: (p) => p.blocked,
+          orElse: () => const <String, String>{},
+        );
+    if (blocked.isEmpty) return const SizedBox.shrink();
+    return TextButton.icon(
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: AppColors.carbon,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        builder: (BuildContext c) => const _BlockedUsersSheet(),
+      ),
+      icon: const Icon(Icons.block, size: 16, color: AppColors.textTertiary),
+      label: Text(
+        'Blocked users (${blocked.length})',
+        style: const TextStyle(color: AppColors.textTertiary),
+      ),
+    );
+  }
+}
+
+class _BlockedUsersSheet extends ConsumerWidget {
+  const _BlockedUsersSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final Map<String, String> blocked = ref.watch(chatPrefsProvider).maybeWhen(
+          data: (p) => p.blocked,
+          orElse: () => const <String, String>{},
+        );
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+            child: Text(
+              'Blocked users',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+              ),
+            ),
+          ),
+          if (blocked.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text('Nobody is blocked.',
+                  style: TextStyle(color: AppColors.textSecondary)),
+            ),
+          for (final MapEntry<String, String> e in blocked.entries)
+            ListTile(
+              title: Text(
+                e.value.isEmpty ? 'Unknown user' : e.value,
+                style: const TextStyle(color: AppColors.textPrimary),
+              ),
+              trailing: TextButton(
+                onPressed: () async {
+                  final user = ref.read(currentFirebaseUserProvider);
+                  if (user == null) return;
+                  await ref
+                      .read(chatPrefsServiceProvider)
+                      .unblockUser(user.uid, e.key);
+                },
+                child: const Text('UNBLOCK'),
+              ),
+            ),
+          const SizedBox(height: 12),
         ],
       ),
     );

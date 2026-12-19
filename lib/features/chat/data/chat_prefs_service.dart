@@ -45,10 +45,19 @@ class ChatPrefsService {
           }
         }
       });
+      // chatBlocked: { uid: displayName } - people this user blocked.
+      final blocked = <String, String>{};
+      final blockedRaw = (data['chatBlocked'] as Map?) ?? const {};
+      blockedRaw.forEach((k, v) {
+        final key = k?.toString();
+        if (key != null && key.isNotEmpty) blocked[key] = v?.toString() ?? '';
+      });
       return ChatPrefs(
         lastRead: lastRead,
         mutes: mutes,
         muteUntil: muteUntil,
+        blocked: blocked,
+        rulesAccepted: data['chatRulesAcceptedAt'] != null,
       );
     });
   }
@@ -97,6 +106,27 @@ class ChatPrefsService {
   /// both notificationPrefs and chatMutes in one move. Writes an empty
   /// map (effectively replacing chatMutes) — does NOT delete the field
   /// outright to avoid races with concurrent reads.
+  /// Hide [targetUid]'s messages for this user and stop their @mention
+  /// pushes (the backend checks `chatBlocked` before sending).
+  Future<void> blockUser(String uid, String targetUid, String name) async {
+    await _userRef(uid).set({
+      'chatBlocked': {targetUid: name},
+    }, SetOptions(merge: true));
+  }
+
+  Future<void> unblockUser(String uid, String targetUid) async {
+    await _userRef(uid).update(<Object, Object?>{
+      FieldPath(<String>['chatBlocked', targetUid]): FieldValue.delete(),
+    });
+  }
+
+  /// Stamped once the user agrees to the chat rules (Apple 1.2 terms).
+  Future<void> acceptRules(String uid) async {
+    await _userRef(uid).set({
+      'chatRulesAcceptedAt': DateTime.now().toUtc().toIso8601String(),
+    }, SetOptions(merge: true));
+  }
+
   Future<void> clearAllMutes(String uid) async {
     await _userRef(uid).set({
       'chatMutes': <String, bool>{},
@@ -109,6 +139,8 @@ class ChatPrefs {
     this.lastRead = const <String, DateTime>{},
     this.mutes = const <String, bool>{},
     this.muteUntil = const <String, DateTime>{},
+    this.blocked = const <String, String>{},
+    this.rulesAccepted = false,
   });
   final Map<String, DateTime> lastRead;
   // Binary "muted forever" entries. Mutually exclusive with muteUntil:
@@ -117,6 +149,10 @@ class ChatPrefs {
   // Temporary mute timestamps. Only entries with future timestamps reach
   // this map — past entries are filtered at parse time.
   final Map<String, DateTime> muteUntil;
+  // Blocked users: uid -> display name at the time of blocking.
+  final Map<String, String> blocked;
+  final bool rulesAccepted;
+  bool isBlocked(String uid) => blocked.containsKey(uid);
 
   DateTime? lastReadFor(String roomId) => lastRead[roomId];
   /// True if [roomId] is muted right now — either forever or within an
