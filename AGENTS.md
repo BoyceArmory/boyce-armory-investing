@@ -1,0 +1,117 @@
+# AGENTS.md: Boyce Armory app (Flutter)
+
+Shared instructions for every AI assistant working in this repo (Claude, ChatGPT/Codex, Copilot, Grok). Read this before changing anything, and update the "Recent changes" log at the bottom when you finish.
+
+Owner: Jonathan. He makes the product calls. When a request is unclear, or a change affects what users see, what they pay for, or what reaches the App Store or Play Store, ask him first.
+
+## What the app is
+
+Boyce Armory (boycearmory.com) is a stock scanner app for traders. It tells users which way a stock is expected to move, UP or DOWN, and over what window:
+
+- **Day:** by today's close.
+- **Swing:** about 10 trading days.
+
+It does **not** pick options. Jonathan decides options himself. Since Dec 18 2026 the scanner is stock direction only.
+
+Related code:
+
+- **Backend:** separate repo `BoyceArmory/boyce-armory-backend`, local path `../backend`. Node/TypeScript on Render. It has its own AGENTS.md.
+- **TradingView Pine scripts:** `../tradingview/` (not in git). They send alerts to the backend.
+
+## Product rules (do not undo without Jonathan's OK)
+
+- **UP / DOWN wording only.** No CALL/PUT, contracts, strikes or expirations anywhere users can see. Old trade-alert screens may still say CALL/PUT; don't add new ones.
+- **LEAPS is removed** from the Scanner. The tabs are Day and Swing only.
+- **Scanner tab:** one permanent card per watchlist ticker (`TrendTickerCard`), always shown, never only when an alert fires. The card art follows the trend:
+  - green bull (`CardArt.bullCall`) when UP
+  - red bear (`CardArt.bearPut`) when DOWN
+  - plain dark card when there is no trend
+  An open direction call decides the art; otherwise the Day or week trend read does. Keep Jonathan's artwork and layout (text on the right half).
+- **Watchlist (18):** SPY AAPL NFLX AMZN META QQQ AVGO V MSFT PLTR TSLA NVDA ANT SPCX COHR CAT HD UNH. The default is in `outlook_providers.dart` (`kDefaultWatchlist`) and must match the backend's `watchlist-policy.ts`. Admins can save a different list to `system_config/watchlist`.
+- **Visibility:** the Scanner cards have an admin switch, "Admin only" or "Everyone" (`system_config/outlook.visibility`).
+- **Desk Performance on Home** has two parts:
+  1. **My trades:** Jonathan's actual posted trades, from `performance` in `/api/market/home-overview`. Taps to `/performance`.
+  2. **Scanner direction calls:** hit rate vs baseline, from `deskDirection`. Taps to the Track Record screen (`RoutePaths.directionRecord` = `/direction-record`).
+  Never remove part 1: users need to see his real trades.
+- **Honesty:**
+  - Show misses as well as hits.
+  - Give no verdict on a rule before 30 graded calls.
+  - Make no win-rate or profit claims in marketing copy.
+  - Keep the "information, not financial advice" note.
+
+## Where things are
+
+- `lib/features/scanner/`: Scanner tab.
+  - `screens/scanner_screen.dart`: Day/Swing tabs and the card list.
+  - `widgets/trend_ticker_card.dart`: the bull/bear card.
+  - `screens/outlook_detail_screen.dart`: tap-through page with direction calls, 5 Ws and history.
+  - `providers/live_price_provider.dart`: price and day % from `/api/market/quote/{symbol}`.
+- `lib/core/models/ticker_outlook_model.dart`: `ticker_outlooks/{SYMBOL}` docs, written by the backend. Includes `directionLatest.{dip|squeeze|dayvol}` and `directionStats`.
+- `lib/core/models/direction_record_model.dart`: Track Record and Desk Performance direction data.
+- `lib/features/home/`: Home, including `widgets/desk_performance_card.dart`.
+- `lib/features/performance/presentation/screens/direction_track_record_screen.dart`: new Track Record screen. The old `ScannerTrackRecordScreen` keeps the `/track-record` route.
+- `lib/core/routing/`: `route_paths.dart` and `app_router.dart`. Check for existing names before adding a route.
+- API base URL: `lib/core/constants/api_config.dart`. Production is `https://boyce-armory-backend.onrender.com`; override with `--dart-define=API_BASE_URL=...`.
+
+## Build, test, release
+
+- **Run on the Android emulator:** `flutter devices`, then `flutter run -d emulator-5554`.
+- **Before every commit:**
+  - `flutter analyze lib` must report **No issues found**.
+  - `flutter test` must pass.
+- **Version:** the `version:` line in `pubspec.yaml` is `name+build`.
+  - The build number must always go up. App Store Connect and Play reject a number they have already received.
+  - **Pull first**, so two assistants don't both use the same number.
+  - Current version: see "Recent changes" below.
+- **Codemagic** (`codemagic.yaml`):
+  - `ios-release` builds the IPA and uploads it to TestFlight (Internal Testers). Keep `APP_STORE_CONNECT_ALTOOL_ADDITIONAL_ARGUMENTS: "--apple-id 6763454698"`: newer altool fails with "Unable to find Apple ID for Bundle ID" without it.
+  - `android-release` builds an AAB. Jonathan uploads it to Play Console by hand.
+  - Builds are started by hand in Codemagic. Pushing to `main` does not start one.
+- **App Store:** the bundle ID is `com.boycearmory.investing`. Submitting for review is Jonathan's step.
+
+## Working rules for every assistant
+
+1. **Before starting:** run `git pull --rebase` before you edit. Others push to `main` too.
+2. **Scope:** keep changes small and focused, and put a short reason in each commit message.
+3. **Secrets:** never commit them (API keys, tokens, `google-services` secrets, keystores, `key.properties`, `.env`). Never paste the dashboard or webhook tokens into code, docs or chat logs.
+4. **Data shape:** the backend's data comes first. If you need a new field, add it in the backend (see its AGENTS.md) and keep old fields working for app builds already on phones.
+5. **Ask Jonathan first** before you:
+   - remove a feature
+   - change paid (premium) gating
+   - change what notifications send
+   - submit to a store
+6. **When done:** add one line to "Recent changes" below (date, who, what, version).
+
+## Known issues and backlog
+
+- **Chat:** "string is not well-formed UTF-16" (text cut through an emoji), probably in chat previews. To fix.
+- **Chat:** needs report and block on every message (Apple App Store rule for user posts).
+- **In-app Changelog** (`profile/.../changelog_screen.dart`) stops at 2.4.0.
+- **Build-later list** (Jonathan approved the ideas, not yet built):
+  - result notifications when a call is graded
+  - notification preferences (tickers, day/swing, quiet hours)
+  - 9:15 ET morning brief
+  - personal watchlist first
+  - "I took it" personal record
+  - price levels on cards
+  - lessons tied to real calls
+  - chat threads per call
+  - home screen widget
+  - rating prompt after a Hit
+  - new App Store screenshots
+  - referral reward
+  - free vs premium split
+  - Friday recap
+  - market events on cards
+  - user price alerts
+  - onboarding
+  - usage reporting
+  - outage alert
+  - legal check of the privacy policy and terms
+
+## Recent changes
+
+- 2026-12-18 · Claude: Scanner rebuilt as permanent bull/bear ticker cards (Day/Swing); LEAPS and the CALL/PUT feed removed from the Scanner; direction calls on the cards; live price and day %. 2.7.0+32.
+- 2026-12-18 · Claude: Codemagic iOS `--apple-id` fix.
+- 2026-12-19 · Other assistant: iOS 27 startup repair, Android toolchain updates (JDK 17, target API 36). 2.7.1+33.
+- 2026-12-19 · Claude: Desk Performance shows My trades plus Scanner direction calls; new Track Record screen. 2.7.1+34.

@@ -163,6 +163,8 @@ class DeskPerformance extends Equatable {
     this.avgLossPct = 0,
     this.bestTradePct = 0,
     this.worstTradePct = 0,
+    this.bestTradeSymbol,
+    this.worstTradeSymbol,
   });
   final int totalTrades;
   final double winRate;
@@ -172,6 +174,8 @@ class DeskPerformance extends Equatable {
   final double avgLossPct;
   final double bestTradePct;
   final double worstTradePct;
+  final String? bestTradeSymbol;
+  final String? worstTradeSymbol;
 
   factory DeskPerformance.fromJson(Map<String, dynamic> j) => DeskPerformance(
         totalTrades: (j['totalTrades'] as num?)?.toInt() ?? 0,
@@ -182,11 +186,13 @@ class DeskPerformance extends Equatable {
         avgLossPct: (j['avgLossPct'] as num?)?.toDouble() ?? 0,
         bestTradePct: (j['bestTradePct'] as num?)?.toDouble() ?? 0,
         worstTradePct: (j['worstTradePct'] as num?)?.toDouble() ?? 0,
+        bestTradeSymbol: j['bestTradeSymbol'] as String?,
+        worstTradeSymbol: j['worstTradeSymbol'] as String?,
       );
 
   @override
   List<Object?> get props => [totalTrades, winRate, winningTrades, losingTrades,
-        avgGainPct, avgLossPct, bestTradePct, worstTradePct];
+        avgGainPct, avgLossPct, bestTradePct, worstTradePct, bestTradeSymbol, worstTradeSymbol];
 }
 
 class MarketRegime extends Equatable {
