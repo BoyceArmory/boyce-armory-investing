@@ -84,30 +84,17 @@ Related code:
 
 ## Known issues and backlog
 
-- **Chat:** "string is not well-formed UTF-16" (text cut through an emoji), probably in chat previews. To fix.
-- **Chat:** needs report and block on every message (Apple App Store rule for user posts).
 - **In-app Changelog** (`profile/.../changelog_screen.dart`) stops at 2.4.0.
-- **Build-later list** (Jonathan approved the ideas, not yet built):
-  - result notifications when a call is graded
-  - notification preferences (tickers, day/swing, quiet hours)
-  - 9:15 ET morning brief
-  - personal watchlist first
-  - "I took it" personal record
-  - price levels on cards
-  - lessons tied to real calls
-  - chat threads per call
-  - home screen widget
-  - rating prompt after a Hit
-  - new App Store screenshots
-  - referral reward
-  - free vs premium split
-  - Friday recap
-  - market events on cards
-  - user price alerts
-  - onboarding
-  - usage reporting
-  - outage alert
-  - legal check of the privacy policy and terms
+- **Admin button** floats over the bottom of sheets (covers the welcome tour's NEXT button for admins only).
+- **Still to build** (Jonathan approved, not done yet):
+  - home screen widget (needs native iOS WidgetKit / Android widget targets)
+  - new App Store screenshots of the bull/bear cards
+  - paid premium: the free/premium split already exists (users/{uid}.tier, PremiumGate, firestore.rules isPremium). Keep selling OFF until Jonathan creates a subscription in App Store Connect; then add in-app purchase.
+  - referral reward: invite shares are counted (users/{uid}.inviteShares, inviteCode); counting signups needs the website to read `?ref=` codes
+  - user price alerts (needs a backend price-check job)
+  - market events (Fed, CPI) on cards; earnings dates already show on the ticker page
+  - usage report: events now go to Firebase Analytics; a report needs GA4/BigQuery access
+  - legal check: Jonathan chose to keep the in-app disclaimers only
 
 ## Recent changes
 
@@ -115,3 +102,8 @@ Related code:
 - 2026-12-18 · Claude: Codemagic iOS `--apple-id` fix.
 - 2026-12-19 · Other assistant: iOS 27 startup repair, Android toolchain updates (JDK 17, target API 36). 2.7.1+33.
 - 2026-12-19 · Claude: Desk Performance shows My trades plus Scanner direction calls; new Track Record screen. 2.7.1+34.
+- 2026-12-19 · Claude: Lessons: 4 scanner lessons rewritten for UP/DOWN Day/Swing, duplicate removed, 14 new lessons (59 total), 11 new diagrams, 3-question quiz per lesson (2 of 3 completes it), real completion saving, path progress (19083dc).
+- 2026-12-19 · Claude: Chat report + block (Apple 1.2), one-time chat rules agreement (non-admins), blocked-users list; emoji split fix in initials (6ea9cde).
+- 2026-12-19 · Claude: Settings "Direction calls": Day/Swing call pushes, opt-in call results, 9:15 ET morning brief, Friday recap (5c7bbad).
+- 2026-12-19 · Claude: Ticker page: plain-English why, "wrong if it closes below/above", I took it + "Calls I took" on Track Record, Discuss thread per call (room id `call_<callId>`), Learn link; starred tickers first on Scanner (77643cd).
+- 2026-12-19 · Claude: welcome tour, rating prompt after a recent Hit, Invite a friend, usage events; added in_app_review + share_plus (7daa451). Still 2.7.1+34 (not released yet).
