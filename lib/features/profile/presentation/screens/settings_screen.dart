@@ -49,6 +49,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _stratTrendPullback = true;
   bool _stratMeanReversion = true;
   bool _stratDoubleBreakout = true;
+  // Dec 19 2026 opt-in direction updates (off until the user turns them on).
+  bool _notifCallResults = false;
+  bool _notifMorningBrief = false;
+  bool _notifWeeklyRecap = false;
   bool _quietEnabled = false;
   int _quietStart = 22;
   int _quietEnd = 6;
@@ -83,6 +87,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _notifAdminBuys = (prefs['adminBuys'] as bool?) ?? true;
         _notifPremarket = (prefs['premarket'] as bool?) ?? true;
         _notifRecap = (prefs['recap'] as bool?) ?? true;
+        _notifCallResults = (prefs['directionResult'] as bool?) ?? false;
+        _notifMorningBrief = (prefs['morningBrief'] as bool?) ?? false;
+        _notifWeeklyRecap = (prefs['weeklyRecap'] as bool?) ?? false;
         _scannerMinGrade =
             (prefs['scannerMinGrade'] as String?) ?? 'all';
         _modeDay = (modes['day'] as bool?) ?? true;
@@ -309,6 +316,88 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               setState(() => _notifRecap = v);
               _savePref('recap', v);
             },
+          ),
+          const SizedBox(height: 18),
+          const _SectionHeader('DIRECTION CALLS'),
+          _Card(
+            child: Column(
+              children: <Widget>[
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Text(
+                    'Call pushes come for the tickers you starred on the '
+                    'Scanner. The last three are off until you turn them on.',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                _Tile(
+                  title: 'Day calls',
+                  subtitle: 'UP/DOWN calls for today, made at 10:00 ET',
+                  value: _modeDay && _notifMaster,
+                  onChanged: _notifMaster
+                      ? (v) {
+                          setState(() => _modeDay = v);
+                          _saveAdvanced({
+                            'scannerModes': {'day': v}
+                          });
+                        }
+                      : null,
+                ),
+                const Divider(color: AppColors.steel, height: 1),
+                _Tile(
+                  title: 'Swing calls',
+                  subtitle: 'UP/DOWN calls for the next 10 trading days',
+                  value: _modeSwing && _notifMaster,
+                  onChanged: _notifMaster
+                      ? (v) {
+                          setState(() => _modeSwing = v);
+                          _saveAdvanced({
+                            'scannerModes': {'swing': v}
+                          });
+                        }
+                      : null,
+                ),
+                const Divider(color: AppColors.steel, height: 1),
+                _Tile(
+                  title: 'Call results',
+                  subtitle: 'Hit, miss or flat when a pushed call is graded',
+                  value: _notifCallResults && _notifMaster,
+                  onChanged: _notifMaster
+                      ? (v) {
+                          setState(() => _notifCallResults = v);
+                          _savePref('directionResult', v);
+                        }
+                      : null,
+                ),
+                const Divider(color: AppColors.steel, height: 1),
+                _Tile(
+                  title: 'Morning brief',
+                  subtitle: '9:15 AM ET: the calls still open today',
+                  value: _notifMorningBrief && _notifMaster,
+                  onChanged: _notifMaster
+                      ? (v) {
+                          setState(() => _notifMorningBrief = v);
+                          _savePref('morningBrief', v);
+                        }
+                      : null,
+                ),
+                const Divider(color: AppColors.steel, height: 1),
+                _Tile(
+                  title: 'Friday recap',
+                  subtitle: '4:30 PM ET Fridays: how the week\'s calls did',
+                  value: _notifWeeklyRecap && _notifMaster,
+                  onChanged: _notifMaster
+                      ? (v) {
+                          setState(() => _notifWeeklyRecap = v);
+                          _savePref('weeklyRecap', v);
+                        }
+                      : null,
+                ),
+              ],
+            ),
           ),
           ],
           const SizedBox(height: 18),
