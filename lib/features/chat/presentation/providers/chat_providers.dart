@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/api_providers.dart';
@@ -91,6 +92,16 @@ final ProviderFamily<ChatRoomDef?, String> chatRoomByIdProvider =
     Provider.family<ChatRoomDef?, String>((Ref ref, String id) {
   for (final ChatRoomDef r in ref.watch(chatRoomsProvider)) {
     if (r.id == id) return r;
+  }
+  // Dec 19 2026: one discussion thread per direction call ("call_<id>").
+  // Not listed on Chat home; opened from the call on the ticker page.
+  if (id.startsWith('call_')) {
+    return ChatRoomDef(
+      id: id,
+      title: 'Call discussion',
+      description: 'Talk about this direction call.',
+      icon: Icons.forum_outlined,
+    );
   }
   return null;
 });

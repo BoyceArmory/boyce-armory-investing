@@ -493,6 +493,7 @@ class DirectionCall {
     required this.dir,
     required this.horizon,
     this.price,
+    this.atr,
     this.why = '',
     this.at,
     this.open = true,
@@ -509,6 +510,7 @@ class DirectionCall {
       dir: m['dir'] == 'DOWN' ? OutlookBias.down : OutlookBias.up,
       horizon: (m['horizon'] as String?) ?? '',
       price: _num(m['price']),
+      atr: _num(m['atr']),
       why: (m['why'] as String?) ?? '',
       at: _time(m['at']),
       open: m['status'] != 'graded',
@@ -525,9 +527,20 @@ class DirectionCall {
   /// "day" or "<n>d" (trading days).
   final String horizon;
   final double? price;
+
+  /// Daily ATR at the call (sent from Dec 19 2026; null on older calls).
+  final double? atr;
   final String why;
   final DateTime? at;
   final bool open;
+
+  /// Price where the call is graded a miss: 0.1 x ATR the wrong way for a
+  /// day call, 0.5 x ATR for a swing call. Null when price or ATR is missing.
+  double? get wrongPrice {
+    if (price == null || atr == null || atr! <= 0) return null;
+    final double k = isDay ? 0.1 : 0.5;
+    return dir == OutlookBias.up ? price! - k * atr! : price! + k * atr!;
+  }
 
   /// "hit", "miss" or "flat" once graded.
   final String? result;

@@ -6,6 +6,7 @@ import '../../../../core/models/direction_record_model.dart';
 import '../../../../core/providers/api_providers.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../scanner/data/taken_calls.dart';
 
 /// Every direction call since the Dec 17 reset, newest first, hits and
 /// misses alike. GET /api/market/direction-record (cached 60 s on the backend).
@@ -18,12 +19,22 @@ final AutoDisposeFutureProvider<DirectionRecord> directionRecordProvider =
 /// Dec 19 2026: the public track record. Stock direction only: each call
 /// says UP or DOWN over a window and is graded Hit / Miss / Flat when the
 /// window ends. Nothing here is financial advice.
-class DirectionTrackRecordScreen extends ConsumerWidget {
+class DirectionTrackRecordScreen extends ConsumerStatefulWidget {
   const DirectionTrackRecordScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DirectionTrackRecordScreen> createState() => _DirectionTrackRecordScreenState();
+}
+
+class _DirectionTrackRecordScreenState extends ConsumerState<DirectionTrackRecordScreen> {
+  // Dec 19 2026: "Calls I took" shows the user's own record (from the
+  // "I took it" button on a ticker's direction calls).
+  bool _mine = false;
+
+  @override
+  Widget build(BuildContext context) {
     final AsyncValue<DirectionRecord> async = ref.watch(directionRecordProvider);
+    final Set<String> taken = ref.watch(takenCallsProvider).asData?.value ?? const <String>{};
     return Scaffold(
       backgroundColor: AppColors.obsidian,
       appBar: AppBar(
@@ -50,17 +61,39 @@ class DirectionTrackRecordScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
             children: <Widget>[
               _Summary(s: r.summary),
+              const SizedBox(height: 14),
+              Row(children: <Widget>[
+                ChoiceChip(
+                  label: const Text('Every call'),
+                  selected: !_mine,
+                  onSelected: (_) => setState(() => _mine = false),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: Text('Calls I took (${taken.length})'),
+                  selected: _mine,
+                  onSelected: (_) => setState(() => _mine = true),
+                ),
+              ]),
+              if (_mine) _MyRecord(calls: r.calls.where((DeskCall c) => taken.contains(c.id)).toList()),
               const SizedBox(height: 18),
-              const Text('EVERY CALL', style: TextStyle(color: AppColors.gold, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+              Text(_mine ? 'CALLS I TOOK' : 'EVERY CALL', style: const TextStyle(color: AppColors.gold, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
               const SizedBox(height: 8),
-              if (r.calls.isEmpty)
+              if (_mine && !r.calls.any((DeskCall c) => taken.contains(c.id)))
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Text('No calls marked yet. Open a ticker and tap "I took it?" on a direction call you traded.',
+                      textAlign: TextAlign.center, style: TextStyle(color: AppColors.textTertiary)),
+                )
+              else if (r.calls.isEmpty)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
                   child: Text('No direction calls yet. Day calls can fire at 10:00 AM ET; swing calls after a daily close.',
                       textAlign: TextAlign.center, style: TextStyle(color: AppColors.textTertiary)),
                 )
               else
-                for (final DeskCall c in r.calls) _CallRow(c: c),
+                for (final DeskCall c in r.calls)
+                  if (!_mine || taken.contains(c.id)) _CallRow(c: c),
               const SizedBox(height: 18),
               const Text(
                 'How calls are graded: a call is a Hit when the stock moved at least the minimum the called way by the '
@@ -175,6 +208,28 @@ class _CallRow extends StatelessWidget {
                 style: const TextStyle(color: AppColors.textTertiary, fontSize: 11)),
         ]),
       ]),
+    );
+  }
+}
+
+
+class _MyRecord extends StatelessWidget {
+  const _MyRecord({required this.calls});
+  final List<DeskCall> calls;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<DeskCall> graded = calls.where((DeskCall c) => !c.open).toList();
+    final int hit = graded.where((DeskCall c) => c.result == 'hit').length;
+    final String rate = graded.isEmpty ? '-' : '${(hit * 100 / graded.length).round()}%';
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        graded.isEmpty
+            ? 'You marked ${calls.length} call${calls.length == 1 ? '' : 's'}; none graded yet.'
+            : 'Your calls: $hit of ${graded.length} graded hit ($rate). ${calls.length - graded.length} still open.',
+        style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w700),
+      ),
     );
   }
 }

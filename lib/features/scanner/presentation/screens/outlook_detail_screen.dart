@@ -7,6 +7,8 @@ import '../../../../core/models/ticker_outlook_model.dart';
 import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/providers/auth_state_provider.dart';
+import '../../data/taken_calls.dart';
 import '../providers/outlook_providers.dart';
 import '../widgets/outlook_card.dart';
 
@@ -204,7 +206,7 @@ class _DirectionSection extends StatelessWidget {
         const _Muted('No direction call on this ticker yet. Calls only fire when a setup appears: '
             'a dip in an uptrend or a squeeze breakout (daily, 10-day window), or a big-volume open (by the close).')
       else
-        for (final DirectionCall c in calls) _DirectionCallRow(c: c),
+        for (final DirectionCall c in calls) _DirectionCallRow(c: c, symbol: o.symbol),
       const SizedBox(height: 10),
       const _Row3('', 'Hit', 'Baseline'),
       _Row3('All calls', o.directionAll.label, '—'),
@@ -227,12 +229,46 @@ class _DirectionSection extends StatelessWidget {
   }
 }
 
-class _DirectionCallRow extends StatelessWidget {
-  const _DirectionCallRow({required this.c});
+/// Plain-English reason for a call, from the rule that made it.
+String plainWhy(DirectionCall c) {
+  final bool up = c.dir == OutlookBias.up;
+  switch (c.engine) {
+    case 'dip':
+      return 'The stock is in an uptrend (it and SPY are above their 200-day '
+          'averages) and just had a sharp pullback. Dips like this inside an '
+          'uptrend have tended to bounce over the next two weeks.';
+    case 'squeeze':
+      return 'The stock had been trading in an unusually tight range and just '
+          'closed above the top of it, while in an uptrend. Breakouts from '
+          'tight ranges often keep going.';
+    case 'dayvol':
+      return 'The first 30 minutes traded at least 1.5x normal volume, and '
+          'price is ${up ? 'above' : 'below'} VWAP, today\'s open and '
+          'yesterday\'s close, and ${up ? 'stronger' : 'weaker'} than SPY. '
+          'Heavy, one-sided opens often carry into the close.';
+  }
+  return '';
+}
+
+/// The lesson that explains the rule behind a call.
+(String, String, String)? lessonFor(DirectionCall c) => switch (c.engine) {
+      'dip' => ('technicals', 'pullback-entry', 'The Pullback Entry'),
+      'squeeze' => ('technicals', 'range-break', 'Range Break'),
+      'dayvol' => ('technicals', 'gaps', 'Gaps'),
+      _ => null,
+    };
+
+class _DirectionCallRow extends ConsumerWidget {
+  const _DirectionCallRow({required this.c, required this.symbol});
   final DirectionCall c;
+  final String symbol;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool taken = ref.watch(takenCallsProvider).asData?.value.contains(c.id) ?? false;
+    final (String, String, String)? lesson = lessonFor(c);
+    final String plain = plainWhy(c);
+    final double? wrong = c.wrongPrice;
     final Color dirColor = OutlookCard.biasColor(c.dir);
     final Color resColor = switch (c.result) {
       'hit' => AppColors.bullish,
@@ -254,12 +290,52 @@ class _DirectionCallRow extends StatelessWidget {
               '${c.price == null ? '' : ' at ${_px(c.price)}'}',
               style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
             ),
+            if (plain.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(plain,
+                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, height: 1.35)),
+              ),
             if (c.why.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text('Why: ${c.why}',
+                child: Text('Signals: ${c.why}',
                     style: const TextStyle(color: AppColors.textTertiary, fontSize: 11, height: 1.3)),
               ),
+            if (c.isOpen && wrong != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Wrong if it closes ${c.dir == OutlookBias.up ? 'below' : 'above'} ${_px(wrong)} ${c.windowLabel}',
+                  style: const TextStyle(color: AppColors.bearish, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            const SizedBox(height: 4),
+            Wrap(spacing: 4, children: <Widget>[
+              _MiniAction(
+                icon: taken ? Icons.check_circle : Icons.add_task,
+                label: taken ? 'I took it' : 'I took it?',
+                color: taken ? AppColors.bullish : AppColors.gold,
+                onTap: () async {
+                  final user = ref.read(currentFirebaseUserProvider);
+                  if (user == null) return;
+                  await ref.read(takenCallsServiceProvider).setTaken(user.uid, c.id, !taken);
+                },
+              ),
+              _MiniAction(
+                icon: Icons.forum_outlined,
+                label: 'Discuss',
+                color: AppColors.gold,
+                onTap: () => context.push(RoutePaths.chatRoomFor('call_${c.id}')),
+              ),
+              if (lesson != null)
+                _MiniAction(
+                  icon: Icons.school_outlined,
+                  label: 'Learn: ${lesson.$3}',
+                  color: AppColors.info,
+                  onTap: () => context.push(RoutePaths.lessonsLessonFor(lesson.$1, lesson.$2)),
+                ),
+            ]),
           ]),
         ),
         const SizedBox(width: 8),
@@ -507,3 +583,27 @@ class _Message extends StatelessWidget {
       );
 }
 
+
+
+class _MiniAction extends StatelessWidget {
+  const _MiniAction({required this.icon, required this.label, required this.color, required this.onTap});
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        minimumSize: const Size(0, 32),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(icon, size: 15),
+      label: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+    );
+  }
+}

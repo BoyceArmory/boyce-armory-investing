@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/models/ticker_outlook_model.dart';
 import '../../../../core/providers/auth_state_provider.dart';
+import '../../../../core/services/engagement_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/animations/fade_slide_in.dart';
 import '../../../../shared/widgets/empty_alert_card.dart';
@@ -49,18 +50,21 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> with SingleTicker
   }
 
   /// Open calls first (newest first), then cards with a trend, then watchlist order.
+  /// Dec 19 2026: tickers the user starred come first, then the rest.
   List<TickerOutlook> _ordered(List<TickerOutlook> list, TrendMode mode) {
+    final Set<String> starred = ref.read(watchlistProvider);
     int score(TickerOutlook o) {
+      final int star = starred.contains(o.symbol.toUpperCase()) ? 0 : 3;
       final DirectionCall? c = directionCallFor(o, mode);
-      if (c != null && c.isOpen) return 0;
-      return trendBiasFor(o, mode) == OutlookBias.neutral ? 2 : 1;
+      if (c != null && c.isOpen) return star;
+      return star + (trendBiasFor(o, mode) == OutlookBias.neutral ? 2 : 1);
     }
 
     final List<TickerOutlook> out = List<TickerOutlook>.of(list)
       ..sort((TickerOutlook a, TickerOutlook b) {
         final int s = score(a).compareTo(score(b));
         if (s != 0) return s;
-        if (score(a) == 0) {
+        if (score(a) % 3 == 0) {
           final DateTime ta = directionCallFor(a, mode)?.at ?? DateTime(2000);
           final DateTime tb = directionCallFor(b, mode)?.at ?? DateTime(2000);
           final int t = tb.compareTo(ta);
@@ -76,6 +80,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> with SingleTicker
     final bool isAdmin = ref.watch(isAdminProvider);
     final bool canSee = ref.watch(canSeeOutlookProvider);
     final TrendMode mode = _modes[_tabs.index];
+    ref.watch(watchlistProvider); // re-sort when a star changes
     final AsyncValue<List<TickerOutlook>> async = ref.watch(sortedOutlooksProvider);
     final DateTime now = ref.watch(outlookClockProvider).asData?.value ?? DateTime.now();
 

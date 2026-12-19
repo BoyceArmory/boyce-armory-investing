@@ -6,6 +6,7 @@ double? _n(Object? v) => v is num ? v.toDouble() : null;
 
 class DeskCall {
   const DeskCall({
+    this.id = '',
     required this.symbol,
     required this.label,
     required this.up,
@@ -19,6 +20,7 @@ class DeskCall {
   });
 
   factory DeskCall.fromJson(Map<String, dynamic> j) => DeskCall(
+        id: (j['id'] ?? '').toString(),
         symbol: (j['symbol'] ?? '').toString(),
         label: (j['label'] ?? j['engine'] ?? '').toString(),
         up: j['dir'] != 'DOWN',
@@ -31,6 +33,7 @@ class DeskCall {
         calledWayPct: _n(j['calledWayPct']),
       );
 
+  final String id;
   final String symbol;
   final String label;
   final bool up;
