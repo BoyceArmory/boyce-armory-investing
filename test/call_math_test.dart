@@ -28,7 +28,15 @@ void main() {
     expect(c.wrongPrice, 105);
     expect(callHitPrice(c), 95);
     expect(callProgress(c, 95), 1.0);
-    expect(callDeadline(c)!.toUtc(), DateTime.utc(2027, 1, 4, 21));
+    // Skips Christmas and New Year's Day.
+    expect(callDeadline(c)!.toUtc(), DateTime.utc(2027, 1, 6, 21));
+  });
+
+  test('day call on the Dec 24 early close ends at 1 PM ET', () {
+    final DirectionCall c = DirectionCall(id: 'e', engine: 'dayvol', dir: OutlookBias.up, horizon: 'day', price: 100, atr: 10, at: DateTime.utc(2026, 12, 24, 15));
+    expect(callDeadline(c)!.toUtc(), DateTime.utc(2026, 12, 24, 18));
+    expect(marketOpenAt(DateTime.utc(2026, 12, 24, 18, 30)), isFalse);
+    expect(marketOpenAt(DateTime.utc(2026, 12, 25, 16)), isFalse);
   });
 
   test('macro events in the next day', () {

@@ -50,7 +50,7 @@ String callTimeLeft(DirectionCall c, DateTime now) {
   final DateTime last = DateTime(end.year, end.month, end.day);
   while (d.isBefore(last)) {
     d = d.add(const Duration(days: 1));
-    if (d.weekday != DateTime.saturday && d.weekday != DateTime.sunday) days++;
+    if (isTradingDayNy(d)) days++;
   }
   return days <= 0 ? 'last day' : '$days trading day${days == 1 ? '' : 's'} left';
 }

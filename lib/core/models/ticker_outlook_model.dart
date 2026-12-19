@@ -454,11 +454,33 @@ DateTime nyTime(DateTime utc) {
   return u.subtract(Duration(hours: dst ? 4 : 5));
 }
 
+/// NYSE full closures and 1:00 PM ET early closes (nyse.com hours calendar).
+/// Same list as backend/src/utils/market-calendar.ts; extend each December.
+const Set<String> kNyseHolidays = <String>{
+  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25',
+  '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31',
+  '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
+  '2028-01-17', '2028-02-21', '2028-04-14', '2028-05-29', '2028-06-19',
+  '2028-07-04', '2028-09-04', '2028-11-23', '2028-12-25',
+};
+const Set<String> kNyseEarlyCloses = <String>{'2026-11-27', '2026-12-24', '2027-11-26', '2028-07-03', '2028-11-24'};
+
+String _ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// A weekday that is not an NYSE holiday (date read as a New York date).
+bool isTradingDayNy(DateTime ny) =>
+    ny.weekday != DateTime.saturday && ny.weekday != DateTime.sunday && !kNyseHolidays.contains(_ymd(ny));
+
+/// Close in minutes after midnight New York time: 960, or 780 on early-close days.
+int closeMinuteNy(DateTime ny) => kNyseEarlyCloses.contains(_ymd(ny)) ? 13 * 60 : 16 * 60;
+
 bool marketOpenAt(DateTime now) {
   final DateTime ny = nyTime(now);
-  if (ny.weekday == DateTime.saturday || ny.weekday == DateTime.sunday) return false;
+  if (!isTradingDayNy(ny)) return false;
   final int mins = ny.hour * 60 + ny.minute;
-  return mins >= 9 * 60 + 30 && mins < 16 * 60;
+  return mins >= 9 * 60 + 30 && mins < closeMinuteNy(ny);
 }
 
 const Duration kOutlookStaleAfter = Duration(minutes: 45);
@@ -718,22 +740,25 @@ class ArtRead {
   final OutlookBias? pending;
 }
 
-/// Close of the call's window: 4 PM ET the day of a day call, or after N
-/// trading days (weekends skipped; market holidays are not counted here).
+/// Close of the call's window: the close (4 PM ET, 1 PM on early-close days)
+/// the day of a day call, or after N trading days (weekends and NYSE holidays skipped).
 DateTime? callDeadline(DirectionCall c) {
   final DateTime? at = c.at;
   if (at == null) return null;
   final DateTime ny = nyTime(at);
   final Duration offset = at.toUtc().difference(ny); // 4h or 5h
-  DateTime d = DateTime.utc(ny.year, ny.month, ny.day, 16);
+  DateTime d = DateTime.utc(ny.year, ny.month, ny.day);
   if (!c.isDay) {
     int left = int.tryParse(c.horizon.replaceAll('d', '')) ?? 10;
     while (left > 0) {
       d = d.add(const Duration(days: 1));
-      if (d.weekday != DateTime.saturday && d.weekday != DateTime.sunday) left--;
+      if (isTradingDayNy(d)) left--;
     }
   }
-  return d.add(offset).toLocal();
+  final DateTime close = d.add(Duration(minutes: closeMinuteNy(d)));
+  // The window can cross a daylight-saving change; re-derive the offset there.
+  final Duration endOffset = close.add(offset).difference(nyTime(close.add(offset)));
+  return close.add(endOffset).toLocal();
 }
 
 /// Price where the call counts as a hit: the same k x ATR as the miss line,
