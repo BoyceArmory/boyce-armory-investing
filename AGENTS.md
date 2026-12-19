@@ -107,3 +107,5 @@ Related code:
 - 2026-12-19 · Claude: Settings "Direction calls": Day/Swing call pushes, opt-in call results, 9:15 ET morning brief, Friday recap (5c7bbad).
 - 2026-12-19 · Claude: Ticker page: plain-English why, "wrong if it closes below/above", I took it + "Calls I took" on Track Record, Discuss thread per call (room id `call_<callId>`), Learn link; starred tickers first on Scanner (77643cd).
 - 2026-12-19 · Claude: welcome tour, rating prompt after a recent Hit, Invite a friend, usage events; added in_app_review + share_plus (7daa451). Still 2.7.1+34 (not released yet).
+
+- Dec 19 2026 (phase 2 cards): open-call progress bar (wrong-if to hit line, time left), event chips (earnings, Fed/CPI from lib/core/data/macro_calendar.dart, update each December), Day/Swing agree chip, rule record chip (all tickers, 'collecting' under 30), steadier art (art.day/week from backend), 5m sparkline and live levels panel from ticker_outlooks.live (Pulse), Scanner summary line + filters + list view, Call guard toggle (callGuard, off by default). Swing window end skips weekends but not market holidays.

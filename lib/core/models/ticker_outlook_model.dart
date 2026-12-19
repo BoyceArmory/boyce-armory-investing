@@ -265,6 +265,9 @@ class TickerOutlook {
     this.earningsInDays,
     this.directionLatest = const <String, DirectionCall>{},
     this.directionStats = const <String, DirectionTally>{},
+    this.live,
+    this.artDay,
+    this.artWeek,
   });
 
   factory TickerOutlook.fromMap(String id, Map<String, dynamic> m) {
@@ -316,6 +319,9 @@ class TickerOutlook {
         for (final MapEntry<String, dynamic> e in map(m['directionStats']).entries)
           e.key: DirectionTally.fromMap(e.value),
       },
+      live: m['live'] is Map ? LiveLevels.fromMap(map(m['live'])) : null,
+      artDay: map(m['art'])['day'] is Map ? ArtRead.fromMap(map(map(m['art'])['day'])) : null,
+      artWeek: map(m['art'])['week'] is Map ? ArtRead.fromMap(map(map(m['art'])['week'])) : null,
     );
   }
 
@@ -364,6 +370,13 @@ class TickerOutlook {
 
   /// Graded direction calls per "engine_DIR" key, plus "all".
   final Map<String, DirectionTally> directionStats;
+
+  /// 1-minute Pulse levels (Dec 19 2026), refreshed every 3 minutes in market hours.
+  final LiveLevels? live;
+
+  /// Steadier card art: flips only after two 30-minute reads in a row.
+  final ArtRead? artDay;
+  final ArtRead? artWeek;
 
   /// The call to show on the card: the newest open call, else the newest graded one.
   DirectionCall? get currentDirection {
@@ -615,4 +628,125 @@ class DirectionTally {
 
   /// "6 of 10 (60%)", or "no calls yet".
   String get label => calls == 0 ? 'no calls yet' : '$hit of $calls ($pct%)';
+}
+
+
+/// Dec 19 2026: live levels from the 1-minute Pulse feed
+/// (backend/src/services/pulse/pulse.service.ts, `ticker_outlooks.live`).
+class LiveLevels {
+  const LiveLevels({
+    this.price,
+    this.barAt,
+    this.dayOpen,
+    this.dayHigh,
+    this.dayLow,
+    this.vwap,
+    this.orHigh,
+    this.orLow,
+    this.pdh,
+    this.pdl,
+    this.pdc,
+    this.rvol,
+    this.tf = const <String, int?>{},
+    this.earnDays,
+    this.spark = const <double>[],
+    this.updatedAt,
+  });
+
+  factory LiveLevels.fromMap(Map<String, dynamic> m) {
+    final Map<String, dynamic> tf =
+        m['tf'] is Map ? Map<String, dynamic>.from(m['tf'] as Map) : <String, dynamic>{};
+    return LiveLevels(
+      price: _num(m['price']),
+      barAt: _time(m['barAt']),
+      dayOpen: _num(m['dayOpen']),
+      dayHigh: _num(m['dayHigh']),
+      dayLow: _num(m['dayLow']),
+      vwap: _num(m['vwap']),
+      orHigh: _num(m['orHigh']),
+      orLow: _num(m['orLow']),
+      pdh: _num(m['pdh']),
+      pdl: _num(m['pdl']),
+      pdc: _num(m['pdc']),
+      rvol: _num(m['rvol']),
+      tf: <String, int?>{for (final MapEntry<String, dynamic> e in tf.entries) e.key: (e.value as num?)?.toInt()},
+      earnDays: (m['earnDays'] as num?)?.toInt(),
+      spark: m['spark'] is List
+          ? (m['spark'] as List).whereType<num>().map((num n) => n.toDouble()).toList()
+          : const <double>[],
+      updatedAt: _time(m['updatedAt']),
+    );
+  }
+
+  final double? price;
+  final DateTime? barAt;
+  final double? dayOpen;
+  final double? dayHigh;
+  final double? dayLow;
+  final double? vwap;
+  final double? orHigh;
+  final double? orLow;
+  final double? pdh;
+  final double? pdl;
+  final double? pdc;
+
+  /// Volume vs the same time of day over the last 10 sessions (1.0 = normal).
+  final double? rvol;
+
+  /// Close vs EMA20 on the 5/15/30-minute bars: 1 above, -1 below.
+  final Map<String, int?> tf;
+  final int? earnDays;
+
+  /// Today's 5-minute closes, oldest first.
+  final List<double> spark;
+  final DateTime? updatedAt;
+
+  /// Written in the last 10 minutes.
+  bool freshAt(DateTime now) => updatedAt != null && now.difference(updatedAt!) <= const Duration(minutes: 10);
+}
+
+/// The card art's settled direction and when it last flipped.
+class ArtRead {
+  const ArtRead({required this.bias, this.flipAt, this.pending});
+  factory ArtRead.fromMap(Map<String, dynamic> m) => ArtRead(
+        bias: _bias(m['bias']),
+        flipAt: _time(m['flipAt']),
+        pending: m['pending'] == null ? null : _bias(m['pending']),
+      );
+  final OutlookBias bias;
+  final DateTime? flipAt;
+  final OutlookBias? pending;
+}
+
+/// Close of the call's window: 4 PM ET the day of a day call, or after N
+/// trading days (weekends skipped; market holidays are not counted here).
+DateTime? callDeadline(DirectionCall c) {
+  final DateTime? at = c.at;
+  if (at == null) return null;
+  final DateTime ny = nyTime(at);
+  final Duration offset = at.toUtc().difference(ny); // 4h or 5h
+  DateTime d = DateTime.utc(ny.year, ny.month, ny.day, 16);
+  if (!c.isDay) {
+    int left = int.tryParse(c.horizon.replaceAll('d', '')) ?? 10;
+    while (left > 0) {
+      d = d.add(const Duration(days: 1));
+      if (d.weekday != DateTime.saturday && d.weekday != DateTime.sunday) left--;
+    }
+  }
+  return d.add(offset).toLocal();
+}
+
+/// Price where the call counts as a hit: the same k x ATR as the miss line,
+/// the called way. Null when price or ATR is missing.
+double? callHitPrice(DirectionCall c) {
+  if (c.price == null || c.atr == null || c.atr! <= 0) return null;
+  final double k = c.isDay ? 0.1 : 0.5;
+  return c.dir == OutlookBias.up ? c.price! + k * c.atr! : c.price! - k * c.atr!;
+}
+
+/// 0 at the wrong-if line, 0.5 at the call price, 1 at the hit line.
+double? callProgress(DirectionCall c, double? price) {
+  final double? w = c.wrongPrice, h = callHitPrice(c);
+  if (w == null || h == null || price == null || h == w) return null;
+  return ((price - w) / (h - w)).clamp(0.0, 1.0);
 }

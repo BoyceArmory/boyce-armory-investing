@@ -10,6 +10,8 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../shared/widgets/card_background.dart';
 import '../../../../shared/widgets/ticker_logo.dart';
 import '../providers/live_price_provider.dart';
+import '../providers/outlook_providers.dart';
+import 'call_extras.dart';
 import 'outlook_card.dart' show StatusBadge;
 import 'watchlist_star.dart';
 
@@ -52,11 +54,14 @@ DirectionTally directionTallyFor(TickerOutlook o, TrendMode mode) {
   return DirectionTally(calls: calls, hit: hit, miss: miss, flat: flat);
 }
 
-/// The card's overall lean: an open direction call wins, else the trend read.
+/// The card's overall lean: an open direction call wins, else the steadied
+/// trend (flips only after two 30-minute reads in a row), else the raw read.
 OutlookBias trendBiasFor(TickerOutlook o, TrendMode mode) {
   final DirectionCall? c = directionCallFor(o, mode);
   if (c != null && c.isOpen) return c.dir;
   if (!o.hasRead) return OutlookBias.neutral;
+  final ArtRead? art = mode == TrendMode.day ? o.artDay : o.artWeek;
+  if (art != null) return art.bias;
   return mode == TrendMode.day ? o.day.bias : o.week.bias;
 }
 
@@ -148,8 +153,11 @@ class _RightColumn extends ConsumerWidget {
     final TickerOutlook o = outlook;
     final OutlookRead read = mode == TrendMode.day ? o.day : o.week;
     final LiveQuote? q = ref.watch(liveQuoteProvider(o.symbol)).asData?.value;
+    final DateTime now = ref.watch(outlookClockProvider).asData?.value ?? DateTime.now();
+    final LiveLevels? live = (o.live != null && o.live!.freshAt(now)) ? o.live : null;
     final double? prev = o.levels['prevClose'];
-    final double? price = q?.price ?? o.price;
+    final double? price = live?.price ?? q?.price ?? o.price;
+    final ArtRead? art = mode == TrendMode.day ? o.artDay : o.artWeek;
     final double? pct = q?.changePct ??
         ((o.price != null && prev != null && prev > 0) ? (o.price! / prev - 1) * 100 : null);
     final DirectionCall? c = call;
@@ -211,6 +219,10 @@ class _RightColumn extends ConsumerWidget {
                   },
           ),
         ],
+        if (c != null && c.isOpen) ...<Widget>[
+          const SizedBox(height: 6),
+          CallProgressBar(call: c, price: price, now: now),
+        ],
         const SizedBox(height: 4),
         _Line(label: 'PRICE', value: price == null ? '—' : Formatters.price(price)),
         const SizedBox(height: 4),
@@ -219,7 +231,22 @@ class _RightColumn extends ConsumerWidget {
           value: pct == null ? '—' : '${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(2)}%',
           color: pct == null ? Colors.white : (pct >= 0 ? AppColors.bullish : AppColors.bearish),
         ),
+        if (live != null && live.spark.length >= 2 && mode == TrendMode.day) ...<Widget>[
+          const SizedBox(height: 6),
+          PriceSparkline(values: live.spark, reference: (c != null && c.isOpen) ? c.price : null, height: 28),
+        ],
+        if (c == null || !c.isOpen)
+          if (art?.flipAt != null && art!.bias != OutlookBias.neutral) ...<Widget>[
+            const SizedBox(height: 4),
+            _Shadowed(
+              'Trend ${art.bias.word} since ${_since(art.flipAt!, now)}',
+              textAlign: TextAlign.right,
+              style: const TextStyle(color: Color(0xFFB6BBC4), fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ],
         const SizedBox(height: 8),
+        CardChips(outlook: o, call: c, now: now),
+        const SizedBox(height: 6),
         _Shadowed(
           tally.calls == 0 ? 'No graded calls yet' : 'Calls hit ${tally.label}',
           textAlign: TextAlign.right,
@@ -228,6 +255,17 @@ class _RightColumn extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// "10:30 AM" today, else "Tue 2:00 PM".
+String _since(DateTime t, DateTime now) {
+  final DateTime l = t.toLocal();
+  final int h = l.hour % 12 == 0 ? 12 : l.hour % 12;
+  final String hm = '$h:${l.minute.toString().padLeft(2, '0')} ${l.hour < 12 ? 'AM' : 'PM'}';
+  final bool today = l.year == now.year && l.month == now.month && l.day == now.day;
+  if (today) return hm;
+  const List<String> days = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  return '${days[l.weekday - 1]} $hm';
 }
 
 Color _biasColor(OutlookBias b) => switch (b) {

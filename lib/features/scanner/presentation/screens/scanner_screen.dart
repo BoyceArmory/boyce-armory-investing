@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/models/ticker_outlook_model.dart';
 import '../../../../core/providers/auth_state_provider.dart';
 import '../../../../core/services/engagement_service.dart';
+import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/formatters.dart';
+import '../../../../shared/widgets/ticker_logo.dart';
 import '../../../../shared/animations/fade_slide_in.dart';
 import '../../../../shared/widgets/empty_alert_card.dart';
 import '../../../../shared/widgets/error_state.dart';
@@ -30,6 +34,8 @@ class ScannerScreen extends ConsumerStatefulWidget {
 
 class _ScannerScreenState extends ConsumerState<ScannerScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabs;
+  _Filter _filter = _Filter.all;
+  bool _compact = false;
 
   static const List<TrendMode> _modes = <TrendMode>[TrendMode.day, TrendMode.swing];
   static const List<String> _labels = <String>['Day', 'Swing'];
@@ -73,6 +79,17 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> with SingleTicker
         return a.rank.compareTo(b.rank);
       });
     return out;
+  }
+
+  bool _keep(TickerOutlook o, TrendMode mode, Set<String> starred) {
+    final DirectionCall? c = directionCallFor(o, mode);
+    return switch (_filter) {
+      _Filter.all => true,
+      _Filter.open => c != null && c.isOpen,
+      _Filter.starred => starred.contains(o.symbol.toUpperCase()),
+      _Filter.bull => trendBiasFor(o, mode) == OutlookBias.up,
+      _Filter.bear => trendBiasFor(o, mode) == OutlookBias.down,
+    };
   }
 
   @override
@@ -156,15 +173,42 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> with SingleTicker
                               ],
                             ),
                             data: (List<TickerOutlook> list) {
-                              final List<TickerOutlook> cards = _ordered(list, mode);
+                              final Set<String> starred = ref.read(watchlistProvider);
+                              final List<TickerOutlook> all = _ordered(list, mode);
+                              final List<TickerOutlook> cards =
+                                  all.where((TickerOutlook o) => _keep(o, mode, starred)).toList();
                               return ListView.separated(
                                 physics: const AlwaysScrollableScrollPhysics(),
                                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                                 itemCount: cards.length + 1,
-                                separatorBuilder: (_, __) => const SizedBox(height: 14),
+                                separatorBuilder: (_, __) => SizedBox(height: _compact ? 6 : 14),
                                 itemBuilder: (BuildContext c, int i) {
-                                  if (i == 0) return _ModeNote(mode: mode);
+                                  if (i == 0) {
+                                    return Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: <Widget>[
+                                        _ModeNote(mode: mode),
+                                        const SizedBox(height: 10),
+                                        _SummaryBar(
+                                          all: all,
+                                          mode: mode,
+                                          filter: _filter,
+                                          compact: _compact,
+                                          onFilter: (_Filter f) => setState(() => _filter = f),
+                                          onCompact: () => setState(() => _compact = !_compact),
+                                        ),
+                                        if (cards.isEmpty)
+                                          const Padding(
+                                            padding: EdgeInsets.only(top: 24),
+                                            child: Text('No tickers match this filter.',
+                                                textAlign: TextAlign.center,
+                                                style: TextStyle(color: AppColors.textTertiary, fontSize: 13)),
+                                          ),
+                                      ],
+                                    );
+                                  }
                                   final TickerOutlook o = cards[i - 1];
+                                  if (_compact) return _CompactRow(outlook: o, mode: mode);
                                   return FadeSlideIn(
                                     delay: Duration(milliseconds: 30 * (i - 1).clamp(0, 10)),
                                     child: TrendTickerCard(
@@ -360,5 +404,156 @@ class _OutlookVisibilitySwitch extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+
+enum _Filter { all, open, starred, bull, bear }
+
+/// "5 up · 3 down · 2 open calls" plus filter chips and the list/card switch.
+class _SummaryBar extends StatelessWidget {
+  const _SummaryBar({
+    required this.all,
+    required this.mode,
+    required this.filter,
+    required this.compact,
+    required this.onFilter,
+    required this.onCompact,
+  });
+  final List<TickerOutlook> all;
+  final TrendMode mode;
+  final _Filter filter;
+  final bool compact;
+  final ValueChanged<_Filter> onFilter;
+  final VoidCallback onCompact;
+
+  @override
+  Widget build(BuildContext context) {
+    int up = 0, down = 0, open = 0;
+    for (final TickerOutlook o in all) {
+      final OutlookBias b = trendBiasFor(o, mode);
+      if (b == OutlookBias.up) up++;
+      if (b == OutlookBias.down) down++;
+      final DirectionCall? c = directionCallFor(o, mode);
+      if (c != null && c.isOpen) open++;
+    }
+    Widget chip(_Filter f, String label) {
+      final bool on = filter == f;
+      return Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: ChoiceChip(
+          label: Text(label),
+          selected: on,
+          onSelected: (_) => onFilter(on ? _Filter.all : f),
+          showCheckmark: false,
+          visualDensity: VisualDensity.compact,
+          labelStyle: TextStyle(
+            color: on ? AppColors.gold : AppColors.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+          backgroundColor: AppColors.graphite,
+          selectedColor: AppColors.gold.withValues(alpha: 0.16),
+          side: BorderSide(color: on ? AppColors.gold.withValues(alpha: 0.6) : AppColors.steel),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Text('$up up', style: const TextStyle(color: AppColors.bullish, fontSize: 13, fontWeight: FontWeight.w800)),
+            const Text('  ·  ', style: TextStyle(color: AppColors.textTertiary)),
+            Text('$down down', style: const TextStyle(color: AppColors.bearish, fontSize: 13, fontWeight: FontWeight.w800)),
+            const Text('  ·  ', style: TextStyle(color: AppColors.textTertiary)),
+            Text('$open open call${open == 1 ? '' : 's'}',
+                style: const TextStyle(color: AppColors.gold, fontSize: 13, fontWeight: FontWeight.w800)),
+            const Spacer(),
+            IconButton(
+              tooltip: compact ? 'Show cards' : 'Show list',
+              onPressed: onCompact,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(compact ? Icons.view_agenda_outlined : Icons.view_list, color: AppColors.textSecondary),
+            ),
+          ],
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: <Widget>[
+              chip(_Filter.open, 'Open calls'),
+              chip(_Filter.starred, 'Starred'),
+              chip(_Filter.bull, 'Up'),
+              chip(_Filter.bear, 'Down'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One line per ticker for the list view.
+class _CompactRow extends StatelessWidget {
+  const _CompactRow({required this.outlook, required this.mode});
+  final TickerOutlook outlook;
+  final TrendMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final TickerOutlook o = outlook;
+    final OutlookBias b = trendBiasFor(o, mode);
+    final DirectionCall? c = directionCallFor(o, mode);
+    final Color color = switch (b) {
+      OutlookBias.up => AppColors.bullish,
+      OutlookBias.down => AppColors.bearish,
+      OutlookBias.neutral => AppColors.textSecondary,
+    };
+    final double? price = o.live?.price ?? o.price;
+    final String call = c == null
+        ? 'no call'
+        : c.isOpen
+            ? '${c.dir.word} call open'
+            : '${c.dir.word} ${c.resultWord}'.trim();
+    return InkWell(
+      onTap: () => context.push(RoutePaths.outlookDetailFor(o.symbol)),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.graphite,
+          borderRadius: BorderRadius.circular(12),
+          border: Border(left: BorderSide(color: color, width: 3)),
+        ),
+        child: Row(
+          children: <Widget>[
+            TickerLogo(symbol: o.symbol, size: 26, borderRadius: 7),
+            const SizedBox(width: 10),
+            SizedBox(
+              width: 62,
+              child: Text(o.symbol,
+                  style: const TextStyle(color: AppColors.textPrimary, fontSize: 14, fontWeight: FontWeight.w800)),
+            ),
+            Text(b == OutlookBias.neutral ? 'NO TREND' : b.word,
+                style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(call,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: c != null && c.isOpen ? AppColors.gold : AppColors.textTertiary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  )),
+            ),
+            Text(price == null ? '—' : Formatters.price(price),
+                style: const TextStyle(color: AppColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w700)),
+            const Icon(Icons.chevron_right, color: AppColors.textTertiary, size: 18),
+          ],
+        ),
+      ),
+    );
   }
 }

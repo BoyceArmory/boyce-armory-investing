@@ -10,6 +10,7 @@ import '../../../../core/utils/formatters.dart';
 import '../../../../core/providers/auth_state_provider.dart';
 import '../../data/taken_calls.dart';
 import '../providers/outlook_providers.dart';
+import '../widgets/call_extras.dart';
 import '../widgets/outlook_card.dart';
 
 /// Dec 17 2026: tap-through for an Outlook card. Dec 18: direction calls
@@ -47,6 +48,21 @@ class OutlookDetailScreen extends ConsumerWidget {
               _Header(o: o),
               const SizedBox(height: 10),
               _StatusBanner(o: o),
+              const SizedBox(height: 10),
+              CardChips(
+                outlook: o,
+                call: o.directionLatest.values.where((DirectionCall c) => c.isOpen).firstOrNull,
+                now: DateTime.now(),
+                alignEnd: false,
+              ),
+              if (o.live != null) ...<Widget>[
+                const SizedBox(height: 12),
+                LiveLevelsPanel(
+                  live: o.live!,
+                  now: DateTime.now(),
+                  callPrice: o.directionLatest.values.where((DirectionCall c) => c.isOpen).firstOrNull?.price,
+                ),
+              ],
               const SizedBox(height: 14),
               const _SectionTitle('DIRECTION CALLS'),
               _DirectionSection(o: o),
@@ -206,7 +222,7 @@ class _DirectionSection extends StatelessWidget {
         const _Muted('No direction call on this ticker yet. Calls only fire when a setup appears: '
             'a dip in an uptrend or a squeeze breakout (daily, 10-day window), or a big-volume open (by the close).')
       else
-        for (final DirectionCall c in calls) _DirectionCallRow(c: c, symbol: o.symbol),
+        for (final DirectionCall c in calls) _DirectionCallRow(c: c, symbol: o.symbol, price: o.live?.price ?? o.price),
       const SizedBox(height: 10),
       const _Row3('', 'Hit', 'Baseline'),
       _Row3('All calls', o.directionAll.label, '—'),
@@ -259,9 +275,10 @@ String plainWhy(DirectionCall c) {
     };
 
 class _DirectionCallRow extends ConsumerWidget {
-  const _DirectionCallRow({required this.c, required this.symbol});
+  const _DirectionCallRow({required this.c, required this.symbol, this.price});
   final DirectionCall c;
   final String symbol;
+  final double? price;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -309,6 +326,11 @@ class _DirectionCallRow extends ConsumerWidget {
                   'Wrong if it closes ${c.dir == OutlookBias.up ? 'below' : 'above'} ${_px(wrong)} ${c.windowLabel}',
                   style: const TextStyle(color: AppColors.bearish, fontSize: 12, fontWeight: FontWeight.w700),
                 ),
+              ),
+            if (c.isOpen)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, right: 8),
+                child: CallProgressBar(call: c, price: price, now: DateTime.now(), compact: false),
               ),
             const SizedBox(height: 4),
             Wrap(spacing: 4, children: <Widget>[

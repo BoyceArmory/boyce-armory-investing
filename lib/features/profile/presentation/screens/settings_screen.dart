@@ -53,6 +53,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _notifCallResults = false;
   bool _notifMorningBrief = false;
   bool _notifWeeklyRecap = false;
+  bool _notifCallGuard = false;
   bool _quietEnabled = false;
   int _quietStart = 22;
   int _quietEnd = 6;
@@ -90,6 +91,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _notifCallResults = (prefs['directionResult'] as bool?) ?? false;
         _notifMorningBrief = (prefs['morningBrief'] as bool?) ?? false;
         _notifWeeklyRecap = (prefs['weeklyRecap'] as bool?) ?? false;
+        _notifCallGuard = (prefs['callGuard'] as bool?) ?? false;
         _scannerMinGrade =
             (prefs['scannerMinGrade'] as String?) ?? 'all';
         _modeDay = (modes['day'] as bool?) ?? true;
@@ -393,6 +395,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ? (v) {
                           setState(() => _notifWeeklyRecap = v);
                           _savePref('weeklyRecap', v);
+                        }
+                      : null,
+                ),
+                const Divider(color: AppColors.steel, height: 1),
+                _Tile(
+                  title: 'Call guard',
+                  subtitle: 'During an open call: when price breaks its wrong-if level, or runs a full day\'s range the called way',
+                  value: _notifCallGuard && _notifMaster,
+                  onChanged: _notifMaster
+                      ? (v) {
+                          setState(() => _notifCallGuard = v);
+                          _savePref('callGuard', v);
                         }
                       : null,
                 ),
