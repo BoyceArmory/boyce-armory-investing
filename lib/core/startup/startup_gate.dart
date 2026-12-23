@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Render an independent first frame before initializing native services.
 /// The real app (and any Firebase-dependent providers) mounts only on success.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
@@ -12,7 +12,8 @@ class AppTypography {
   static TextTheme buildTextTheme() {
     final TextTheme base = ThemeData(brightness: Brightness.dark).textTheme;
 
-    final TextTheme heading = GoogleFonts.soraTextTheme(base).copyWith(
+    final TextTheme heading = base.copyWith(
+      headlineLarge: GoogleFonts.sora(textStyle: base.headlineLarge),
       displayLarge: GoogleFonts.sora(
         fontSize: 40,
         fontWeight: FontWeight.w700,

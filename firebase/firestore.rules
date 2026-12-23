@@ -259,6 +259,45 @@ service cloud.firestore {
         request.resource.data.symbols.size() <= 60;
     }
 
+    // SS research checklists. Raw research events never become public.
+    match /ss_grade_checklists/{symbol} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /ss_grade_sessions/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /ss_grade_events/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    // Private pilot push audit and opt-in. No token IDs or recipient IDs in these docs.
+    match /ss_grade_notifications/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /system_config/ss_grade_notifications {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['enabled', 'updatedAt', 'updatedBy']) &&
+        request.resource.data.keys().hasAll(['enabled', 'updatedAt', 'updatedBy']) &&
+        request.resource.data.enabled is bool &&
+        request.resource.data.updatedAt is timestamp &&
+        request.resource.data.updatedBy == uid();
+      allow delete: if false;
+    }
+    match /system_config/ss_grade {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() &&
+        request.resource.data.keys().hasOnly(['visibility', 'updatedAt', 'updatedBy']) &&
+        request.resource.data.keys().hasAll(['visibility', 'updatedAt', 'updatedBy']) &&
+        request.resource.data.visibility == 'admin' &&
+        request.resource.data.updatedAt is timestamp &&
+        request.resource.data.updatedBy == uid();
+      allow delete: if false;
+    }
+
     // Deny-by-default for anything else.
     match /{document=**} {
       allow read, write: if false;

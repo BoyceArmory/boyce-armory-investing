@@ -111,3 +111,11 @@ Related code:
 - Dec 19 2026 (phase 2 cards): open-call progress bar (wrong-if to hit line, time left), event chips (earnings, Fed/CPI from lib/core/data/macro_calendar.dart, update each December), Day/Swing agree chip, rule record chip (all tickers, 'collecting' under 30), steadier art (art.day/week from backend), 5m sparkline and live levels panel from ticker_outlooks.live (Pulse), Scanner summary line + filters + list view, Call guard toggle (callGuard, off by default). Swing window end skips weekends but not market holidays.
 
 - Dec 19 2026: price alerts on the ticker page (PriceAlertsPanel, features/scanner/data/price_alerts.dart) via backend /api/price-alerts; one push when touched, then off.
+
+- 2026-12-23 · ChatGPT (uncommitted draft): isolated SS Grade day-only admin pilot, 20 permanent 5m cards, all six confirmations, private opt-in and admin-only rules. Existing Day/Swing UI and gating unchanged. Public option remains locked pending tier hotfix and authorization. Flutter analyze/test and staging pending.
+
+- 2026-12-23 · ChatGPT: prepare 2.7.2+35 release candidate; SS tab hidden until fresh server admin config, no public access or alert activation. Codemagic validation-only workflow, strict analyze and full Flutter tests before signed upload; Apple submission remains Jonathan’s step.
+
+- 2026-12-23 · ChatGPT (local, not committed): Flutter 3.50.3 / Dart 3.14.3 installed; lockfile aligned to SDK (seven transitive changes), SS lint fixed. All 14 tests pass. Strict analyze blocked by legacy Material import deprecation (111 on main, 112 on SS candidate; no errors or warnings). No release or activation pending compatibility decision.
+
+- 2026-12-23 · ChatGPT (review branch 2.7.2+35): resolved Flutter 3.50.3 Material deprecations using the official standalone material_ui 1.0.0 frozen design package, intl 0.20.3 and a targeted official legacy bridge for third-party charts. Zero strict analyzer diagnostics, 16/16 local tests including SS UI expiry and legacy chart/theme smoke. Codemagic validation-only and physical iOS checks remain pending; no production activation.

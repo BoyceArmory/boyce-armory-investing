@@ -1,4 +1,34 @@
 workflows:
+  ss-ios-validation:
+    name: SS iOS Validation (no upload)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      flutter: "3.50.3"
+      xcode: "27.2"
+      cocoapods: "1.17.0"
+
+    scripts:
+      - name: Verify Flutter SDK and resolve dependencies
+        script: |
+          flutter --version
+          flutter pub get --enforce-lockfile
+      - name: Flutter analyze (strict)
+        script: |
+          flutter analyze lib --no-pub
+      - name: Full Flutter tests including SS Grade
+        script: |
+          flutter test --no-pub
+      - name: Compile iOS without signing
+        script: |
+          flutter build ios --release --no-codesign --no-pub
+
+    artifacts:
+      - pubspec.lock
+      - /tmp/xcodebuild_logs/*.log
+      - flutter_drive.log
+
   android-release:
     name: Android Release
     max_build_duration: 60
@@ -108,7 +138,7 @@ workflows:
       - name: Prepare Flutter packages
         script: |
           flutter clean
-          flutter pub get
+          flutter pub get --enforce-lockfile
 
       - name: Install pods without deleting dependency locks
         working_directory: ios
@@ -139,11 +169,11 @@ workflows:
 
       - name: Flutter analyze
         script: |
-          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter analyze lib --no-pub
 
-      - name: Flutter startup tests
+      - name: Full Flutter tests including SS Grade
         script: |
-          flutter test test/startup_gate_test.dart test/widget_test.dart
+          flutter test --no-pub
 
       - name: Create export_options.plist
         script: |
@@ -166,7 +196,7 @@ workflows:
 
       - name: Build iOS (.ipa) for App Store
         script: |
-          flutter build ipa --release \
+          flutter build ipa --release --no-pub \
             --export-options-plist=/Users/builder/export_options.plist
 
       - name: Verify signed IPA startup configuration

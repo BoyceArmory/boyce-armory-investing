@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -17,6 +17,7 @@ import '../../../../shared/widgets/responsive_container.dart';
 import '../../../../shared/widgets/snooze_indicator_strip.dart';
 import '../providers/outlook_providers.dart';
 import '../widgets/scanner_card_skeleton.dart';
+import '../widgets/ss_grade_panel.dart';
 import '../widgets/trend_ticker_card.dart';
 
 /// Dec 18 2026: the Scanner tab is one permanent card per watchlist ticker,
@@ -25,24 +26,36 @@ import '../widgets/trend_ticker_card.dart';
 /// use the bull / bear artwork and switch with the trend. Stock direction
 /// only; LEAPS and the old CALL/PUT alert feed are gone from this screen
 /// (alert detail pages still open from notifications).
-class ScannerScreen extends ConsumerStatefulWidget {
+class ScannerScreen extends ConsumerWidget {
   const ScannerScreen({super.key});
 
   @override
-  ConsumerState<ScannerScreen> createState() => _ScannerScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showSS = ref.watch(canSeeSSProvider);
+    return _ScannerContent(key: ValueKey(showSS), showSS: showSS);
+  }
 }
 
-class _ScannerScreenState extends ConsumerState<ScannerScreen> with SingleTickerProviderStateMixin {
+class _ScannerContent extends ConsumerStatefulWidget {
+  const _ScannerContent({super.key, required this.showSS});
+  final bool showSS;
+
+  @override
+  ConsumerState<_ScannerContent> createState() => _ScannerContentState();
+}
+
+class _ScannerContentState extends ConsumerState<_ScannerContent> with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   _Filter _filter = _Filter.all;
   bool _compact = false;
 
   static const List<TrendMode> _modes = <TrendMode>[TrendMode.day, TrendMode.swing];
-  static const List<String> _labels = <String>['Day', 'Swing'];
+  late final List<String> _labels;
 
   @override
   void initState() {
     super.initState();
+    _labels = widget.showSS ? const ['Day', 'Swing', 'SS'] : const ['Day', 'Swing'];
     _tabs = TabController(length: _labels.length, vsync: this);
     _tabs.addListener(() {
       if (mounted) setState(() {});
@@ -96,7 +109,8 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> with SingleTicker
   Widget build(BuildContext context) {
     final bool isAdmin = ref.watch(isAdminProvider);
     final bool canSee = ref.watch(canSeeOutlookProvider);
-    final TrendMode mode = _modes[_tabs.index];
+    final bool ssSelected = widget.showSS && _tabs.index == 2;
+    final TrendMode mode = _modes[ssSelected ? 0 : _tabs.index];
     ref.watch(watchlistProvider); // re-sort when a star changes
     final AsyncValue<List<TickerOutlook>> async = ref.watch(sortedOutlooksProvider);
     final DateTime now = ref.watch(outlookClockProvider).asData?.value ?? DateTime.now();
@@ -120,7 +134,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> with SingleTicker
                 padding: EdgeInsets.fromLTRB(20, 0, 20, 6),
                 child: SnoozeIndicatorStrip(compact: true),
               ),
-              if (isAdmin)
+              if (isAdmin && !ssSelected)
                 const Padding(
                   padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: _OutlookVisibilitySwitch(),
@@ -128,7 +142,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> with SingleTicker
               _ModeTabs(controller: _tabs, labels: _labels),
               const SizedBox(height: 8),
               Expanded(
-                child: PremiumGate(
+                child: ssSelected ? const SSGradePanel() : PremiumGate(
                   featureName: 'Scanner',
                   description: 'Live day and swing direction calls on every ticker are a premium '
                       'subscriber benefit. Upgrade to unlock the full scanner.',

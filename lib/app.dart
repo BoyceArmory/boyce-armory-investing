@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -151,6 +151,11 @@ class _BoyceArmoryAppState extends ConsumerState<BoyceArmoryApp>
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.dark,
       routerConfig: router,
+      builder: (BuildContext context, Widget? child) {
+        // Temporary official bridge for legacy chart/image dependencies.
+        // ignore: deprecated_member_use
+        return MaterialUiCompatibilityBridge(child: child ?? const SizedBox.shrink());
+      },
     );
   }
 }

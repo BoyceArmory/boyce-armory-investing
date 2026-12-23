@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Small uppercase pill used across Learn screens for tags like
 /// "12 LESSONS", "FEATURED", "5 MIN", etc.

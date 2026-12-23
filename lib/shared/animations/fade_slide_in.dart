@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Subtle entrance: fades in while sliding up a few px. Used on cards and
 /// hero sections to add polish without distracting the user.
