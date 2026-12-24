@@ -30,18 +30,23 @@ service cloud.firestore {
 
     // -------------- users --------------
     // A user can read their own doc; admins can read everyone.
-    // Users can create/update their own doc but only set role to 'customer'.
-    // Admins can write anything.
+    // Users can create/update their own profile, but not grant roles or paid access.
+    // Missing legacy tier can be initialized to free; only admins/backend may change an existing tier.
     match /users/{userId} {
       allow read: if isSignedIn() && (uid() == userId || isAdmin());
       allow create: if isSignedIn()
         && uid() == userId
-        && request.resource.data.role == 'customer';
+        && request.resource.data.role == 'customer'
+        && (!('tier' in request.resource.data) || request.resource.data.tier == 'free');
       allow update: if isSignedIn() && (
         isAdmin()
         || (
           uid() == userId
           && request.resource.data.role == resource.data.role
+          && (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tier'])
+            || (!('tier' in resource.data) && request.resource.data.tier == 'free')
+          )
         )
       );
       allow delete: if isAdmin();

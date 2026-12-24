@@ -84,7 +84,7 @@ Related code:
 
 ## Known issues and backlog
 
-- **Premium access review:** legacy self-tier writes remain a known issue; resolve separately with Jonathan before public release. Admin-only collections are role-gated.
+- **Premium access review:** the self-tier escalation flaw is fixed in review Build 42; production remains at risk until the narrow rule change is applied to verified live rules. Audit pre-existing entitlement assignments separately. Admin-only collections remain role-gated.
 - **Physical iOS:** confirm the new inline admin destination and welcome tour buttons on device; the floating admin overlay was removed in review Build 41.
 - **Still to build** (Jonathan approved, not done yet):
   - home screen widget (needs native iOS WidgetKit / Android widget targets)
@@ -132,3 +132,5 @@ Related code:
 - 2026-12-23 · ChatGPT (review candidate 2.7.2+40): consolidated Day/Swing watchlist and visibility editor with fresh reads, delta review and transaction conflict detection; explicit override filters removed historical cards without deleting records. Private three-slot push template editor with preview/regular-composer prefill, explicit broadcast-test confirmation in both admin paths, honest reach and legacy job labels. No setting or send executed, no SS access/scoring changes. Strict analysis clean, 43/43 tests, 55 new + 263 regression emulator assertions. Rule mirror/deploy and physical iOS testing remain pending (docs/scanner-management-rollout.md).
 
 - 2026-12-23 · ChatGPT (combined review candidate 2.7.2+41): current admin tools grouped first, legacy labels retained, Academy shortcut, inline phone Admin tab (no floating overlay), updated 2.7.2 changelog/help. Lock-enforced strict Android gates, combined unsigned iOS workflow, exact IPA version/build verification, reproducible local Firebase rule suite. 46/46 Flutter tests, 3 IPA verifier tests, 318 local emulator assertions; backend rules-only draft PR #6 mirrors app body without removals, CI pending. No production deploy/upload; resolve tier flaw, compare live rules, confirm Apple train/build and physical-device checks before public release. See docs/combined-admin-release-2.7.2-41.md.
+
+- 2026-12-23 · ChatGPT (review candidate 2.7.2+42): owner-approved targeted premium-tier security fix. Registration permits missing/free tier only; self profile edits cannot alter an existing tier, and legacy missing tier may only initialize to free. Admin/backend tier assignment and all existing premium gates preserved. Local emulator 429 permission assertions (111 new + 318 regression) passed; strict Flutter analysis clean, 46/46 Flutter tests and 3/3 IPA verifier tests. No production publish or existing entitlement changes; see docs/premium-tier-security-2.7.2-42.md.

@@ -14,13 +14,13 @@ class IpaVersionTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.pubspec = self.root / "pubspec.yaml"
-        self.pubspec.write_text("name: sample\nversion: 2.7.2+41\n")
+        self.pubspec.write_text("name: sample\nversion: 2.7.2+42\n")
         self.ipa = self.root / "sample.ipa"
 
     def tearDown(self):
         self.temp.cleanup()
 
-    def fixture(self, version="2.7.2", build="41"):
+    def fixture(self, version="2.7.2", build="42"):
         prefix = "Payload/Runner.app/"
         info = {
             "CFBundleIdentifier": BUNDLE_ID,
@@ -57,7 +57,7 @@ class IpaVersionTest(unittest.TestCase):
             verify(self.ipa, self.pubspec)
 
     def test_wrong_build_rejected(self):
-        self.fixture(build="40")
+        self.fixture(build="41")
         with self.assertRaisesRegex(ValueError, "build number"):
             verify(self.ipa, self.pubspec)
 

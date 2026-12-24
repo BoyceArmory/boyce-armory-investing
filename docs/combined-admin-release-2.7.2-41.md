@@ -1,5 +1,7 @@
 # Boyce Armory combined admin release candidate — 2.7.2 build 41
 
+**Superseded by Build 42:** use [the premium-tier security follow-up](premium-tier-security-2.7.2-42.md) for the current candidate and release gates. Build 41 details below are historical.
+
 **Review only.** This is the combined successor to Builds 35–40. No signed upload, store submission, live Firestore rule publication, production setting change, notification send, TradingView alert creation/deletion, or backend deployment was initiated.
 
 ## Changes in the combined candidate

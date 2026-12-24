@@ -18,7 +18,7 @@ assert.equal((await get(owner,vis)).exists(),false);
 for(const [d,id] of [[free,'free'],[premium,'premium'],[anon,'anon'],[unknown,'unknown']]){await no(get(d,vis));await no(set(d,vis,config(id)));await no(get(d,prefs));await no(set(d,prefs,pref(id)))}
 await no(set(owner,vis,config('owner','all')));await no(set(owner,vis,config('free')));await no(set(owner,vis,{visibility:'admin'}));await ok(set(owner,vis,config('owner')));await ok(get(owner,vis));await no(upd(owner,vis,{visibility:'all'}));await no(deleteDoc(doc(owner,vis)));
 await ok(set(owner,prefs,pref('owner')));await ok(get(owner,prefs));await no(set(owner,prefs,{...pref('owner'),token:'fake'}));await no(set(owner,prefs,{...pref('free'),enabled:true}));await no(deleteDoc(doc(owner,prefs)));
-await no(upd(free,'users/free',{role:'admin'}));await no(set(unknown,'users/unknown',{role:'admin'}));await ok(upd(free,'users/free',{tier:'premium'}));await no(get(free,ss[0]));await no(get(free,vis));
+await no(upd(free,'users/free',{role:'admin'}));await no(set(unknown,'users/unknown',{role:'admin'}));await no(upd(free,'users/free',{tier:'premium'}));await no(get(free,ss[0]));await no(get(free,vis));
 await ok(get(owner,'ticker_outlooks/SPY'));await ok(get(premium,'ticker_outlooks/SPY'));await ok(get(owner,'scanner_alerts/example'));await ok(get(premium,'scanner_alerts/example'));
-console.log('SS emulator permission assertions passed:',pass,'; legacy tier flaw reproduced but SS still denied');
+console.log('SS emulator permission assertions passed:',pass,'; self-tier escalation blocked; SS still denied');
 }finally{await env.cleanup()}
