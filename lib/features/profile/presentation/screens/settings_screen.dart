@@ -999,9 +999,9 @@ class _HelpSection extends ConsumerWidget {
         children: <Widget>[
           _HelpTile(
             icon: Icons.menu_book_outlined,
-            title: 'How to read a trade card',
+            title: 'How to read a scanner card',
             subtitle:
-                'Every part of the Hot Trade + Scanner card, decoded top to bottom.',
+                'Day and Swing ticker cards, trend reads and direction calls.',
             onTap: () => _openLesson(context, 'foundations', 'how-to-read-alerts'),
           ),
           const Divider(color: AppColors.steel, height: 1),

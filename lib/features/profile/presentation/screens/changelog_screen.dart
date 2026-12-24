@@ -11,6 +11,20 @@ class ChangelogScreen extends StatelessWidget {
 
   static const List<_Release> _releases = <_Release>[
     _Release(
+      version: '2.7.2',
+      tagline: 'Scanner direction, refreshed learning and controls',
+      bullets: <String>[
+        'Scanner: permanent Day and Swing ticker cards with UP or DOWN direction reads.',
+        'Track Record: review hits, misses and flat results alongside comparison baselines.',
+        'Home: Desk Performance keeps posted trades and scanner direction records separate.',
+        'Academy: learn the six SS confirmation points, with a quiz to check understanding.',
+        'Home and Profile: announcements, market notices and help appear when published by an administrator.',
+        'Administrator tools: live scanner monitoring, lesson editing, content publication history, watchlist and visibility controls, and private push drafts.',
+        'SS checklist preview is restricted to administrators; access and alerts remain subject to separate enablement.',
+        'Earlier release notes describe historical features, some of which have since been retired.',
+      ],
+    ),
+    _Release(
       version: '2.4.0',
       tagline: 'Notifications you actually control + admin drilldowns',
       bullets: <String>[

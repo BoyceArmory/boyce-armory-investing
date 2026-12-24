@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../core/providers/auth_state_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/remote_content.dart';
+import '../../lessons/presentation/screens/lesson_manager_screen.dart';
 import 'remote_content_card.dart';
 
 class ContentManager extends ConsumerWidget {
@@ -27,6 +28,19 @@ class ContentManager extends ConsumerWidget {
           'Edit the five member-facing sections. Saving a draft does not publish it. Publishing changes app content only, never sends a push.',
         ),
         const SizedBox(height: 12),
+        Card(
+          color: AppColors.graphite,
+          child: ListTile(
+            leading: const Icon(Icons.school_outlined, color: AppColors.gold),
+            title: const Text('Academy lessons'),
+            subtitle: const Text('Create, preview, edit and publish lessons'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const LessonManagerScreen(),
+            )),
+          ),
+        ),
+        const SizedBox(height: 8),
         for (final slot in ContentSlot.values) _SlotTile(slot: slot),
       ],
     );

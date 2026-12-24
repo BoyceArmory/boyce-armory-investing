@@ -117,8 +117,8 @@ class _ScannerOpsTabState extends ConsumerState<ScannerOpsTab> {
                   ),
                   const SizedBox(height: 6),
                   _KillSwitchRow(
-                    label: 'Push for A+ promotes',
-                    sub: 'Mute FCM fan-out for high-grade scanner hits',
+                    label: 'Legacy scanner promote push',
+                    sub: 'Legacy promote fan-out flag; not SS notification preference',
                     value: s.push.scannerPromotesEnabled,
                     onChanged: (v) => _setFlag('push', v),
                   ),
@@ -347,7 +347,7 @@ class _ModeDropdown extends StatelessWidget {
           icon: const Icon(Icons.expand_more, color: AppColors.textTertiary, size: 18),
           items: const [
             DropdownMenuItem(value: 'swing', child: Text('Swing (daily)')),
-            DropdownMenuItem(value: 'leaps', child: Text('LEAPS (long-term)')),
+            DropdownMenuItem(value: 'leaps', child: Text('Legacy LEAPS')),
           ],
           onChanged: (v) {
             if (v != null) onChanged(v);

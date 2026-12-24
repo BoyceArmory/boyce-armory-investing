@@ -11,9 +11,9 @@ import '../../features/chat/presentation/providers/chat_providers.dart';
 /// Adaptive nav scaffold for the customer experience.
 ///
 /// On phones (< 720pt wide), uses the iOS-style bottom NavigationBar (4
-/// tabs: Home / Scanner / Chat / Profile) and floats the Admin FAB when
-/// applicable. The Hot Trades tab was removed August 2026 — Day/Swing/LEAPS
-/// channels (now TradingView-sourced) all live on the Scanner tab instead.
+/// tabs: Home / Scanner / Chat / Profile), plus an inline Admin destination
+/// for admins only. The Scanner has Day and Swing cards; the private SS
+/// preview is available only when its separate admin gate is enabled.
 ///
 /// On iPad / wide screens, switches to a left-edge NavigationRail with the
 /// same destinations + an Admin destination inline when the user is an
@@ -135,7 +135,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  // ---- Phone layout: bottom NavigationBar + Admin FAB -----------------------
+  // ---- Phone layout: bottom NavigationBar ------------------------------------
 
   Widget _buildBottomNavScaffold(
       BuildContext context, int selected, bool isAdmin) {
@@ -149,15 +149,6 @@ class _AppShellState extends ConsumerState<AppShell> {
       // chrome with no per-screen padding hack.
       extendBody: false,
       body: SafeArea(bottom: false, child: widget.child),
-      floatingActionButton: isAdmin
-          ? FloatingActionButton.extended(
-              onPressed: () => context.go(RoutePaths.adminDashboard),
-              backgroundColor: AppColors.gold,
-              foregroundColor: AppColors.obsidian,
-              icon: const Icon(Icons.admin_panel_settings),
-              label: const Text('Admin'),
-            )
-          : null,
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           border: Border(
@@ -168,7 +159,11 @@ class _AppShellState extends ConsumerState<AppShell> {
           selectedIndex: selected,
           onDestinationSelected: (int i) {
             HapticFeedback.selectionClick();
-            context.go(_customerTabs[i].path);
+            if (i < _customerTabs.length) {
+              context.go(_customerTabs[i].path);
+            } else if (isAdmin) {
+              context.go(RoutePaths.adminDashboard);
+            }
           },
           destinations: <NavigationDestination>[
             for (final _NavDestination d in _customerTabs)
@@ -186,6 +181,12 @@ class _AppShellState extends ConsumerState<AppShell> {
                       : 0,
                 ),
                 label: d.label,
+              ),
+            if (isAdmin)
+              const NavigationDestination(
+                icon: Icon(Icons.admin_panel_settings_outlined),
+                selectedIcon: Icon(Icons.admin_panel_settings, color: AppColors.gold),
+                label: 'Admin',
               ),
           ],
         ),

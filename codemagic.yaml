@@ -1,6 +1,6 @@
 workflows:
   ss-ios-validation:
-    name: SS iOS Validation (no upload)
+    name: Combined iOS Validation (no upload)
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -17,7 +17,7 @@ workflows:
       - name: Flutter analyze (strict)
         script: |
           flutter analyze lib --no-pub
-      - name: Full Flutter tests including SS Grade
+      - name: Full Flutter tests (SS and admin regressions)
         script: |
           flutter test --no-pub
       - name: Compile iOS without signing
@@ -77,19 +77,19 @@ workflows:
 
       - name: Get Flutter packages
         script: |
-          flutter packages pub get
+          flutter pub get --enforce-lockfile
 
       - name: Flutter analyze
         script: |
-          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter analyze lib --no-pub
 
-      - name: Flutter startup tests
+      - name: Full Flutter tests
         script: |
-          flutter test test/startup_gate_test.dart test/widget_test.dart
+          flutter test --no-pub
 
       - name: Build app bundle (.aab)
         script: |
-          flutter build appbundle --release
+          flutter build appbundle --release --no-pub
 
     artifacts:
       - build/**/outputs/**/*.aab
@@ -171,9 +171,13 @@ workflows:
         script: |
           flutter analyze lib --no-pub
 
-      - name: Full Flutter tests including SS Grade
+      - name: Full Flutter tests (SS and admin regressions)
         script: |
           flutter test --no-pub
+
+      - name: Test IPA validation checks
+        script: |
+          python3 -m unittest discover -s scripts -p "test_verify_ios_ipa.py"
 
       - name: Create export_options.plist
         script: |

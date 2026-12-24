@@ -2,6 +2,7 @@
 """Fail the release workflow before upload if the packaged iOS app is incomplete."""
 import os
 import plistlib
+import re
 import sys
 from pathlib import Path
 from zipfile import ZipFile
@@ -14,7 +15,16 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def verify(path):
+def expected_version(pubspec):
+    text = Path(pubspec).read_text(encoding="utf-8")
+    versions = re.findall(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([1-9][0-9]*)\s*$",
+                          text, flags=re.MULTILINE)
+    require(len(versions) == 1, "Expected one version: x.y.z+build in pubspec.yaml")
+    return versions[0]
+
+
+def verify(path, pubspec=Path(__file__).resolve().parent.parent / "pubspec.yaml"):
+    version, build = expected_version(pubspec)
     with ZipFile(path) as ipa:
         names = set(ipa.namelist())
         roots = [name for name in names if name.startswith("Payload/")
@@ -24,6 +34,10 @@ def verify(path):
         info = plistlib.loads(ipa.read(roots[0]))
         firebase = plistlib.loads(ipa.read(prefix + "GoogleService-Info.plist"))
         require(info.get("CFBundleIdentifier") == BUNDLE_ID, "App bundle ID mismatch")
+        require(info.get("CFBundleShortVersionString") == version,
+                f"IPA marketing version does not match pubspec: expected {version}")
+        require(info.get("CFBundleVersion") == build,
+                f"IPA build number does not match pubspec: expected {build}")
         require(firebase.get("BUNDLE_ID") == BUNDLE_ID, "Firebase bundle ID mismatch")
         require(firebase.get("GOOGLE_APP_ID"), "Missing Firebase app ID")
         require(prefix + info.get("CFBundleExecutable", "") in names,

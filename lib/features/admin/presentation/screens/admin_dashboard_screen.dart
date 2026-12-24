@@ -66,24 +66,26 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
   bool _massiveEnabled = true;
   late List<_TabEntry> _visible;
 
+  // Current operations first; legacy tools stay available at the end.
+  // Status shortcuts use stable labels, not numerical positions.
   static const List<_TabEntry> _allTabs = <_TabEntry>[
     _TabEntry(_TabSpec('Live scanner', Icons.radar), LiveScannerOpsTab()),
     _TabEntry(_TabSpec('Content', Icons.edit_note), ContentManager()),
+    _TabEntry(_TabSpec('Push', Icons.notifications_active_outlined), PushTab()),
+    _TabEntry(_TabSpec('Users', Icons.people_outline), UsersTab()),
+    _TabEntry(_TabSpec('Trades', Icons.show_chart), TradesTab()),
     _TabEntry(_TabSpec('Status', Icons.monitor_heart_outlined), StatusTab()),
     _TabEntry(_TabSpec('Analytics', Icons.query_stats), AnalyticsTab()),
+    _TabEntry(_TabSpec('Audit', Icons.history), AuditTab()),
     _TabEntry(_TabSpec('Legacy scanner', Icons.radar), ScannerOpsTab()),
     _TabEntry(_TabSpec('Alerts', Icons.campaign_outlined), AlertsTab()),
     _TabEntry(_TabSpec('Jobs', Icons.flash_on), JobsTab()),
-    _TabEntry(_TabSpec('Push', Icons.notifications_active_outlined), PushTab()),
+    _TabEntry(_TabSpec('Cooldowns', Icons.timer_outlined), CooldownsTab()),
     _TabEntry(_TabSpec('Backtest', Icons.analytics_outlined), BacktestTab(),
         massiveOnly: true),
     _TabEntry(_TabSpec('Detectors', Icons.tune), DetectorsTab(), massiveOnly: true),
-    _TabEntry(_TabSpec('Cooldowns', Icons.timer_outlined), CooldownsTab()),
     _TabEntry(_TabSpec('Legacy insights', Icons.school_outlined), LearningTab(),
         massiveOnly: true),
-    _TabEntry(_TabSpec('Users', Icons.people_outline), UsersTab()),
-    _TabEntry(_TabSpec('Trades', Icons.show_chart), TradesTab()),
-    _TabEntry(_TabSpec('Audit', Icons.history), AuditTab()),
   ];
 
   List<_TabEntry> _computeVisible() =>

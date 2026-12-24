@@ -1,0 +1,12 @@
+{
+  "name": "boyce-armory-local-firestore-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "cd .. && node tests/ss-pilot.rules.test.mjs && node tests/academy.rules.test.mjs && node tests/scanner-ops.rules.test.mjs && node tests/remote-content.rules.test.mjs && node tests/push-templates.rules.test.mjs"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.5.1"
+  }
+}

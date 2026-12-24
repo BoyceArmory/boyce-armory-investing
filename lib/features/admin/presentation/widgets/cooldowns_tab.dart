@@ -76,9 +76,16 @@ class _CooldownsTabState extends ConsumerState<CooldownsTab> {
     final filtered = _filtered;
     return Column(
       children: <Widget>[
+        const Padding(
+          padding: EdgeInsets.fromLTRB(14, 10, 14, 4),
+          child: Text('Legacy detector cooldowns — not the current TradingView or SS feed.',
+              style: TextStyle(color: AppColors.warning, fontSize: 12)),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-          child: Row(
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: <Widget>[
               _ModeChip(
                 label: 'All',
@@ -87,7 +94,6 @@ class _CooldownsTabState extends ConsumerState<CooldownsTab> {
                 onTap: () => setState(() => _mode = 'all'),
                 count: (_rows ?? const <Map<String, dynamic>>[]).length,
               ),
-              const SizedBox(width: 6),
               _ModeChip(
                 label: 'Swing',
                 value: 'swing',
@@ -97,9 +103,8 @@ class _CooldownsTabState extends ConsumerState<CooldownsTab> {
                     .where((r) => r['mode'] == 'swing')
                     .length,
               ),
-              const SizedBox(width: 6),
               _ModeChip(
-                label: 'LEAPS',
+                label: 'Legacy LEAPS',
                 value: 'leaps',
                 current: _mode,
                 onTap: () => setState(() => _mode = 'leaps'),

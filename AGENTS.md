@@ -84,8 +84,8 @@ Related code:
 
 ## Known issues and backlog
 
-- **In-app Changelog** (`profile/.../changelog_screen.dart`) stops at 2.4.0.
-- **Admin button** floats over the bottom of sheets (covers the welcome tour's NEXT button for admins only).
+- **Premium access review:** legacy self-tier writes remain a known issue; resolve separately with Jonathan before public release. Admin-only collections are role-gated.
+- **Physical iOS:** confirm the new inline admin destination and welcome tour buttons on device; the floating admin overlay was removed in review Build 41.
 - **Still to build** (Jonathan approved, not done yet):
   - home screen widget (needs native iOS WidgetKit / Android widget targets)
   - new App Store screenshots of the bull/bear cards
@@ -130,3 +130,5 @@ Related code:
 - 2026-12-23 · ChatGPT (review candidate 2.7.2+39): Admin Content manager for five remote plain-text member slots (home banner, announcement, market notice, FAQ and getting-started help); private drafts, preview, explicit publish/hide, immutable publication history and restore-to-editor. No pre-published content, notification or scanner changes; existing welcome tour preserved. Strict Flutter analysis clean, 35/35 tests and 64 new + 199 regression emulator assertions; rules mirror/deploy and physical iOS validation pending (docs/remote-content-rollout.md).
 
 - 2026-12-23 · ChatGPT (review candidate 2.7.2+40): consolidated Day/Swing watchlist and visibility editor with fresh reads, delta review and transaction conflict detection; explicit override filters removed historical cards without deleting records. Private three-slot push template editor with preview/regular-composer prefill, explicit broadcast-test confirmation in both admin paths, honest reach and legacy job labels. No setting or send executed, no SS access/scoring changes. Strict analysis clean, 43/43 tests, 55 new + 263 regression emulator assertions. Rule mirror/deploy and physical iOS testing remain pending (docs/scanner-management-rollout.md).
+
+- 2026-12-23 · ChatGPT (combined review candidate 2.7.2+41): current admin tools grouped first, legacy labels retained, Academy shortcut, inline phone Admin tab (no floating overlay), updated 2.7.2 changelog/help. Lock-enforced strict Android gates, combined unsigned iOS workflow, exact IPA version/build verification, reproducible local Firebase rule suite. 46/46 Flutter tests, 3 IPA verifier tests, 318 local emulator assertions; backend rules-only draft PR #6 mirrors app body without removals, CI pending. No production deploy/upload; resolve tier flaw, compare live rules, confirm Apple train/build and physical-device checks before public release. See docs/combined-admin-release-2.7.2-41.md.

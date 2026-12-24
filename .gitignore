@@ -28,3 +28,7 @@ Thumbs.db
 
 # Firebase
 firebase_options.dart.bak
+
+# Local release and Firebase emulator testing
+__pycache__/
+firebase/tests/node_modules/
