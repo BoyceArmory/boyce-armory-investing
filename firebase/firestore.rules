@@ -250,6 +250,12 @@ service cloud.firestore {
         request.resource.data.visibility in ['admin', 'all'];
     }
 
+    // Production delivery timestamps only; client writes stay prohibited.
+    match /system_config/webhook_heartbeat {
+      allow get: if isAdmin();
+      allow list, write: if false;
+    }
+
     // Admin-edited scanner watchlist (Dec 2026); the backend listens to it.
     match /system_config/watchlist {
       allow read: if isSignedIn();
