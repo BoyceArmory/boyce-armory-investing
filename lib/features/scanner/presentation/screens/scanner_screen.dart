@@ -19,6 +19,7 @@ import '../providers/outlook_providers.dart';
 import '../widgets/scanner_card_skeleton.dart';
 import '../widgets/ss_grade_panel.dart';
 import '../widgets/trend_ticker_card.dart';
+import 'scanner_settings_screen.dart';
 
 /// Dec 18 2026: the Scanner tab is one permanent card per watchlist ticker,
 /// in two tabs: Day (today's trend + the day direction call, graded by the
@@ -298,129 +299,23 @@ class _ModeTabs extends StatelessWidget {
   }
 }
 
-/// Admin controls: who sees the Outlook cards, and which tickers are on
-/// the watchlist (system_config/watchlist, read live by the backend).
+/// Admin shortcut to the shared, server-confirmed settings editor.
 class _OutlookVisibilitySwitch extends ConsumerWidget {
   const _OutlookVisibilitySwitch();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final String vis = ref.watch(outlookVisibilityProvider).asData?.value ?? 'admin';
-    final bool all = vis == 'all';
-    return Row(
-      children: <Widget>[
-        const Text(
-          'Ticker cards',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(width: 6),
-        TextButton(
-          onPressed: () => _editWatchlist(context, ref),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.gold,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            minimumSize: const Size(0, 32),
-          ),
-          child: const Text('Edit watchlist', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-        ),
-        const Spacer(),
-        Text(
-          all ? 'Everyone' : 'Admin only',
-          style: TextStyle(
-            color: all ? AppColors.gold : AppColors.textTertiary,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        Switch(
-          value: all,
-          activeThumbColor: AppColors.gold,
-          onChanged: (bool v) async {
-            try {
-              await ref.read(outlookRepositoryProvider).setVisibility(
-                    v ? 'all' : 'admin',
-                    uid: ref.read(currentFirebaseUserProvider)?.uid,
-                  );
-            } catch (e) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Could not change visibility: $e')),
-                );
-              }
-            }
-          },
-        ),
-      ],
-    );
-  }
-
-  Future<void> _editWatchlist(BuildContext context, WidgetRef ref) async {
-    final List<String> saved = ref.read(outlookWatchlistProvider).asData?.value ?? const <String>[];
-    final List<String> current = saved.isNotEmpty
-        ? saved
-        : (ref.read(tickerOutlooksProvider).asData?.value ?? const <TickerOutlook>[])
-            .map((TickerOutlook o) => o.symbol)
-            .toList();
-    final TextEditingController ctl = TextEditingController(text: current.join(', '));
-    final String? result = await showDialog<String>(
-      context: context,
-      builder: (BuildContext c) => AlertDialog(
-        backgroundColor: AppColors.graphite,
-        title: const Text('Scanner watchlist', style: TextStyle(color: AppColors.textPrimary)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Text(
-              'Tickers, comma separated, in display order. Alerts and outlook cards '
-              'follow this list within seconds. New tickers also need their '
-              'TradingView alerts created.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: ctl,
-              maxLines: 4,
-              textCapitalization: TextCapitalization.characters,
-              style: const TextStyle(color: AppColors.textPrimary),
-              decoration: const InputDecoration(hintText: 'SPY, AAPL, NFLX'),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, ctl.text), child: const Text('Save')),
-        ],
+    return Row(children: [
+      const Expanded(child: Text('Day/Swing controls',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 12))),
+      TextButton.icon(
+        onPressed: () => ScannerSettingsScreen.open(context),
+        icon: const Icon(Icons.settings_outlined, size: 16),
+        label: const Text('Scanner settings'),
       ),
-    );
-    ctl.dispose();
-    if (result == null) return;
-    final List<String> symbols = result
-        .split(RegExp(r'[\s,]+'))
-        .map((String s) => s.trim().toUpperCase())
-        .where((String s) => RegExp(r'^[A-Z.\-]{1,10}$').hasMatch(s))
-        .toSet()
-        .toList();
-    try {
-      await ref.read(outlookRepositoryProvider).saveWatchlist(
-            symbols,
-            uid: ref.read(currentFirebaseUserProvider)?.uid,
-          );
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Watchlist saved: ${symbols.length} tickers')),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save the watchlist: $e')),
-        );
-      }
-    }
+    ]);
   }
 }
-
 
 enum _Filter { all, open, starred, bull, bear }
 

@@ -444,6 +444,26 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Private, copy-only notification templates. No recipient, force, send
+    // command, or scheduling field; no backend automation consumes this collection.
+    function validPushTemplate(id, d) {
+      return id in ['general', 'market', 'service']
+        && d.keys().hasAll(['title', 'body', 'revision', 'updatedAt', 'updatedBy'])
+        && d.keys().hasOnly(['title', 'body', 'revision', 'updatedAt', 'updatedBy'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 60
+        && d.body is string && d.body.size() > 0 && d.body.size() <= 200
+        && d.revision is int && d.revision > 0
+        && d.updatedAt == request.time && d.updatedBy == uid();
+    }
+    match /admin_push_templates/{id} {
+      allow get: if isAdmin() && id in ['general', 'market', 'service'];
+      allow list, delete: if false;
+      allow create: if isAdmin() && validPushTemplate(id, request.resource.data)
+        && request.resource.data.revision == 1;
+      allow update: if isAdmin() && validPushTemplate(id, request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+
     // Deny-by-default for anything else.
     match /{document=**} {
       allow read, write: if false;

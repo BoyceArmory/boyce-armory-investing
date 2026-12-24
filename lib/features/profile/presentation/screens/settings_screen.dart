@@ -575,6 +575,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _sendTestPush() async {
+    if (_sendingTestPush || !ref.read(isAdminProvider)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Broadcast test push?'),
+        content: const Text('This is a real test notification to every active registered device, not just your phone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Send broadcast test')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !ref.read(isAdminProvider) || _sendingTestPush) return;
     HapticFeedback.mediumImpact();
     setState(() {
       _sendingTestPush = true;
@@ -600,6 +613,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _openAnnounceDialog() async {
+    if (!ref.read(isAdminProvider)) return;
     HapticFeedback.mediumImpact();
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -611,13 +625,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final body = result['body'] as String;
     // Confirmation step. Fetches the live device count so the admin
     // sees the actual reach before pulling the trigger.
-    int reach = 0;
+    int? reach;
     try {
       final repo0 = ref.read(adminRepositoryProvider);
       final devs = await repo0.listDeviceTokens();
-      reach = (devs['activeCount'] as num?)?.toInt() ?? 0;
+      reach = (devs['activeCount'] as num?)?.toInt();
     } catch (_) {
-      // Best-effort — fall through with reach=0; the confirm still works.
+      // Best-effort — show the roster count as unavailable.
     }
     if (!mounted) return;
     final confirmed = await showDialog<bool>(
@@ -629,7 +643,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         reach: reach,
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted || !ref.read(isAdminProvider)) return;
     HapticFeedback.heavyImpact();
     try {
       final repo = ref.read(adminRepositoryProvider);
@@ -1271,7 +1285,7 @@ class _AdminSection extends ConsumerWidget {
           ),
           const Divider(color: AppColors.steel, height: 1),
           ListTile(
-            title: const Text('Send test push',
+            title: const Text('Broadcast test push',
                 style: TextStyle(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w700,
@@ -2416,7 +2430,7 @@ class _AnnounceConfirmSheet extends StatelessWidget {
   final String title;
   final String body;
   final bool force;
-  final int reach;
+  final int? reach;
 
   @override
   Widget build(BuildContext context) {
@@ -2492,7 +2506,7 @@ class _AnnounceConfirmSheet extends StatelessWidget {
                 Icon(Icons.phonelink_ring, size: 14, color: accent),
                 const SizedBox(width: 6),
                 Text(
-                  'Reach: ~$reach active devices',
+                  reach == null ? 'Active-device count unavailable' : 'Reach: ~$reach active devices',
                   style: TextStyle(
                     color: accent,
                     fontSize: 12,

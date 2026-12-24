@@ -60,22 +60,28 @@ final Provider<AsyncValue<List<TickerOutlook>>> sortedOutlooksProvider =
   // or direction call (the backend only creates the doc on first data).
   final List<String> saved =
       ref.watch(outlookWatchlistProvider).asData?.value ?? const <String>[];
-  final List<String> watch = saved.isEmpty ? kDefaultWatchlist : saved;
-  return ref.watch(tickerOutlooksProvider).whenData((List<TickerOutlook> list) {
-    final Set<String> have = list.map((TickerOutlook o) => o.symbol).toSet();
-    final List<TickerOutlook> sorted = <TickerOutlook>[
-      ...list,
-      for (int i = 0; i < watch.length; i++)
-        if (!have.contains(watch[i]))
-          TickerOutlook.fromMap(watch[i], <String, dynamic>{'symbol': watch[i], 'rank': i}),
-    ]
-      ..sort((TickerOutlook a, TickerOutlook b) {
-        final int s = b.strength.compareTo(a.strength);
-        return s != 0 ? s : a.rank.compareTo(b.rank);
-      });
-    return sorted;
-  });
+  return ref.watch(tickerOutlooksProvider).whenData(
+    (list) => applyScannerWatchlist(list, saved),
+  );
 });
+
+/// A saved nonempty override controls the visible universe even when an old
+/// removed ticker still has a ranked Firestore document. History remains stored.
+/// With no override, preserve observed cards because Render can use an env list.
+List<TickerOutlook> applyScannerWatchlist(List<TickerOutlook> list, List<String> saved) {
+  final watch = saved.isEmpty ? kDefaultWatchlist : saved;
+  final active = saved.isEmpty ? list : list.where((o) => watch.contains(o.symbol)).toList();
+  final have = active.map((o) => o.symbol).toSet();
+  return <TickerOutlook>[
+    ...active,
+    for (int i = 0; i < watch.length; i++)
+      if (!have.contains(watch[i]))
+        TickerOutlook.fromMap(watch[i], <String,dynamic>{'symbol': watch[i], 'rank': i}),
+  ]..sort((a,b) {
+    final s = b.strength.compareTo(a.strength);
+    return s != 0 ? s : a.rank.compareTo(b.rank);
+  });
+}
 
 final StreamProvider<List<String>> outlookWatchlistProvider =
     StreamProvider<List<String>>(

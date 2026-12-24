@@ -8,6 +8,7 @@ import '../../../../core/providers/auth_state_provider.dart';
 import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../scanner/presentation/providers/outlook_providers.dart';
+import '../../../scanner/presentation/screens/scanner_settings_screen.dart';
 import '../../../scanner/presentation/widgets/ss_grade_panel.dart';
 import '../providers/live_scanner_providers.dart';
 
@@ -145,6 +146,10 @@ class LiveScannerOpsTab extends ConsumerWidget {
             Wrap(
               spacing: 8,
               children: [
+                OutlinedButton(
+                  onPressed: () => ScannerSettingsScreen.open(context),
+                  child: const Text('Scanner settings'),
+                ),
                 OutlinedButton(
                   onPressed: () => context.go(RoutePaths.scanner),
                   child: const Text('Open Scanner'),

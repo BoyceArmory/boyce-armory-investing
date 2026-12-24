@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/providers/auth_state_provider.dart';
+import '../../data/push_template_repository.dart';
+import '../screens/push_template_screen.dart';
 import '../providers/admin_providers.dart';
 
 /// Push tab — consolidates every push-related admin action:
@@ -76,6 +79,19 @@ class _PushTabState extends ConsumerState<PushTab> {
   }
 
   Future<void> _sendTest() async {
+    if (_sending || !ref.read(isAdminProvider)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Broadcast test push?'),
+        content: const Text('This sends a real test notification to every active registered device, not just your phone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Send broadcast test')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || !ref.read(isAdminProvider) || _sending) return;
     HapticFeedback.mediumImpact();
     setState(() {
       _sending = true;
@@ -101,11 +117,24 @@ class _PushTabState extends ConsumerState<PushTab> {
     }
   }
 
-  Future<void> _announce() async {
+  Future<void> _templates() async {
+    if (!ref.read(isAdminProvider)) return;
+    final copy = await Navigator.of(context).push<PushTemplateCopy>(
+      MaterialPageRoute(builder: (_) => PushTemplateScreen(
+        activeDevices: (_devices?['activeCount'] as num?)?.toInt(),
+      )),
+    );
+    if (copy != null && mounted && ref.read(isAdminProvider)) {
+      await _announce(initial: copy);
+    }
+  }
+
+  Future<void> _announce({PushTemplateCopy? initial}) async {
+    if (!ref.read(isAdminProvider)) return;
     HapticFeedback.mediumImpact();
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => const _AnnouncementDialog(),
+      builder: (_) => _AnnouncementDialog(initial: initial),
     );
     if (result == null) return;
     final force = (result['force'] as bool?) ?? false;
@@ -117,7 +146,7 @@ class _PushTabState extends ConsumerState<PushTab> {
     // user-side mutes AND quiet hours.
     if (!mounted) return;
     final activeCount =
-        (_devices?['activeCount'] as num?)?.toInt() ?? 0;
+        (_devices?['activeCount'] as num?)?.toInt();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => _AnnouncementConfirmDialog(
@@ -127,7 +156,7 @@ class _PushTabState extends ConsumerState<PushTab> {
         reach: activeCount,
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted || !ref.read(isAdminProvider)) return;
     try {
       final repo = ref.read(adminRepositoryProvider);
       final res = await repo.announce(
@@ -158,8 +187,8 @@ class _PushTabState extends ConsumerState<PushTab> {
 
   @override
   Widget build(BuildContext context) {
-    final total = (_devices?['total'] as num?)?.toInt() ?? 0;
-    final active = (_devices?['activeCount'] as num?)?.toInt() ?? 0;
+    final total = (_devices?['total'] as num?)?.toInt();
+    final active = (_devices?['activeCount'] as num?)?.toInt();
     final rows = (_devices?['rows'] as List?) ?? const <dynamic>[];
 
     return ListView(
@@ -183,7 +212,7 @@ class _PushTabState extends ConsumerState<PushTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      '$active / $total devices active',
+                      active == null || total == null ? (_loading ? 'Loading device roster' : 'Device roster unavailable') : '$active / $total devices active',
                       style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontWeight: FontWeight.w800,
@@ -220,8 +249,14 @@ class _PushTabState extends ConsumerState<PushTab> {
 
         // ---- Actions ----
         _ActionRow(
+          icon: Icons.edit_note,
+          title: 'Push templates',
+          subtitle: 'Save and preview private drafts. Send only through the separate announcement composer.',
+          onTap: _templates,
+        ),
+        _ActionRow(
           icon: Icons.send,
-          title: 'Send test push',
+          title: 'Broadcast test push',
           subtitle: _testResult ??
               'Fires a test FCM to every active device. Verifies APNs / FCM / device delivery in one go.',
           busy: _sending,
@@ -418,7 +453,8 @@ class _DeviceRow extends StatelessWidget {
 // ---- Inline announcement dialog (mirror of the Settings version) ---------
 
 class _AnnouncementDialog extends StatefulWidget {
-  const _AnnouncementDialog();
+  const _AnnouncementDialog({this.initial});
+  final PushTemplateCopy? initial;
   @override
   State<_AnnouncementDialog> createState() => _AnnouncementDialogState();
 }
@@ -427,6 +463,13 @@ class _AnnouncementDialogState extends State<_AnnouncementDialog> {
   final _titleCtrl = TextEditingController();
   final _bodyCtrl = TextEditingController();
   bool _force = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleCtrl.text = widget.initial?.title ?? '';
+    _bodyCtrl.text = widget.initial?.body ?? '';
+  }
 
   @override
   void dispose() {
@@ -484,9 +527,9 @@ class _AnnouncementDialogState extends State<_AnnouncementDialog> {
           onPressed: () {
             final t = _titleCtrl.text.trim();
             final b = _bodyCtrl.text.trim();
-            if (t.isEmpty || b.isEmpty) {
+            if (PushTemplateCopy(t, b).error != null) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Title and body required')),
+                const SnackBar(content: Text('Enter a title (1–60) and message (1–200).')),
               );
               return;
             }
@@ -500,7 +543,7 @@ class _AnnouncementDialogState extends State<_AnnouncementDialog> {
             backgroundColor: _force ? AppColors.bearish : AppColors.gold,
             foregroundColor: AppColors.obsidian,
           ),
-          child: Text(_force ? 'Send (force)' : 'Send'),
+          child: Text(_force ? 'Review force send' : 'Review announcement'),
         ),
       ],
     );
@@ -526,7 +569,7 @@ class _AnnouncementConfirmDialog extends StatelessWidget {
   /// Latest active-device count, fed in by the parent so the dialog can
   /// show "Reach: ~N devices". Approximate — actual fan-out also depends
   /// on per-user mutes (regular announce) or nothing (force announce).
-  final int reach;
+  final int? reach;
 
   @override
   Widget build(BuildContext context) {
@@ -606,7 +649,7 @@ class _AnnouncementConfirmDialog extends StatelessWidget {
                     size: 14, color: accent),
                 const SizedBox(width: 6),
                 Text(
-                  'Reach: ~$reach active devices',
+                  reach == null ? 'Active-device count unavailable' : 'Last roster: ~$reach active devices',
                   style: TextStyle(
                     color: accent,
                     fontSize: 12,

@@ -46,7 +46,8 @@ class _JobsTabState extends ConsumerState<JobsTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 32),
       children: <Widget>[
-        const _SectionHeader('Alerts cleanup'),
+        const _SectionHeader('Legacy alert maintenance'),
+        const Text('These jobs maintain the older scanner/trade-alert collections, not the live TradingView Day/Swing cards or SS pilot.'),
         _JobRow(
           title: 'Wipe stale alerts',
           subtitle:
@@ -64,7 +65,7 @@ class _JobsTabState extends ConsumerState<JobsTab> {
         _JobRow(
           title: 'Seed demo alerts',
           subtitle:
-              'Insert 3 example Hot Trade cards (SPY, NVDA, QQQ) so the Hot Trades page is never empty for reviewers.',
+              'Insert 3 legacy demo alerts (SPY, NVDA, QQQ). Does not create current TradingView direction calls.',
           icon: Icons.add_box_outlined,
           busy: _busy == 'seed',
           onTap: () => _run('seed', () async {
@@ -76,7 +77,7 @@ class _JobsTabState extends ConsumerState<JobsTab> {
         _JobRow(
           title: 'Clear demo alerts',
           subtitle:
-              'Remove the 3 demo seeds. Use once the live scanner produces enough A+ alerts to keep Hot Trades populated.',
+              'Remove the legacy demo alert seeds.',
           icon: Icons.delete_outline,
           busy: _busy == 'clear',
           danger: true,
@@ -100,7 +101,7 @@ class _JobsTabState extends ConsumerState<JobsTab> {
           }),
         ),
         const SizedBox(height: 18),
-        const _SectionHeader('Backtest'),
+        const _SectionHeader('Legacy detector backtest'),
         _JobRow(
           title: 'Run backtest now',
           subtitle:
