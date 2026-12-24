@@ -1,7 +1,7 @@
 name: boyce_armory
 description: Boyce Armory Investing - TradingView-sourced stock direction research across Day and Swing.
 publish_to: "none"
-version: 2.7.2+42
+version: 2.7.2+43
 
 environment:
   sdk: ">=3.13.0 <4.0.0"

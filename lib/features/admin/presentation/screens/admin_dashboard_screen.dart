@@ -9,6 +9,7 @@ import '../../../../shared/widgets/empty_state.dart';
 import '../providers/admin_providers.dart';
 import '../../../lessons/presentation/screens/lesson_manager_screen.dart';
 import '../widgets/alerts_tab.dart';
+import '../widgets/chat_control_tab.dart';
 import '../widgets/analytics_tab.dart';
 import '../widgets/audit_tab.dart';
 import '../widgets/backtest_tab.dart';
@@ -71,6 +72,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
   static const List<_TabEntry> _allTabs = <_TabEntry>[
     _TabEntry(_TabSpec('Live scanner', Icons.radar), LiveScannerOpsTab()),
     _TabEntry(_TabSpec('Content', Icons.edit_note), ContentManager()),
+    _TabEntry(_TabSpec('Chat', Icons.forum_outlined), ChatControlTab()),
     _TabEntry(_TabSpec('Push', Icons.notifications_active_outlined), PushTab()),
     _TabEntry(_TabSpec('Users', Icons.people_outline), UsersTab()),
     _TabEntry(_TabSpec('Trades', Icons.show_chart), TradesTab()),

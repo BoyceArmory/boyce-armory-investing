@@ -81,7 +81,7 @@ class ChatRepository {
       'senderName': senderName,
       'profileImageUrl': profileImageUrl ?? '',
       'senderId': u.uid,
-      'senderEmail': u.email ?? '',
+      'senderEmail': '',
       'isAdmin': isAdmin,
       'roomId': roomId,
       'deleted': false,
@@ -92,7 +92,9 @@ class ChatRepository {
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
-    await _bumpRoom(roomId: roomId, roomTitle: roomTitle, lastMessage: body);
+    if (isAdmin) {
+      await _bumpRoom(roomId: roomId, roomTitle: roomTitle, lastMessage: body);
+    }
 
     // Fire mention pushes via the backend. Best-effort — if the mention
     // ping fails, the message itself still went through.
@@ -200,7 +202,7 @@ class ChatRepository {
       'senderName': senderName,
       'profileImageUrl': profileImageUrl ?? '',
       'senderId': u.uid,
-      'senderEmail': u.email ?? '',
+      'senderEmail': '',
       'isAdmin': isAdmin,
       'roomId': roomId,
       'deleted': false,
@@ -217,8 +219,10 @@ class ChatRepository {
             : roomId == 'gains'
                 ? '📸 New gain screenshot posted'
                 : '📸 New screenshot posted');
-    await _bumpRoom(
-        roomId: roomId, roomTitle: roomTitle, lastMessage: summary);
+    if (isAdmin) {
+      await _bumpRoom(
+          roomId: roomId, roomTitle: roomTitle, lastMessage: summary);
+    }
     return ChatSendResult(
       messageId: doc.id,
       text: trimmedCaption,
@@ -305,24 +309,23 @@ class ChatRepository {
   }) async {
     final User? u = _auth.currentUser;
     if (u == null) throw StateError('Not signed in.');
-    final Map<String, List<String>> next =
-        <String, List<String>>{...message.reactions};
-    final List<String> users =
-        List<String>.from(next[emoji] ?? const <String>[]);
-
-    if (users.contains(u.uid)) {
-      users.remove(u.uid);
-    } else {
-      users.add(u.uid);
-    }
-    if (users.isEmpty) {
-      next.remove(emoji);
-    } else {
-      next[emoji] = users;
-    }
-    await _messagesRef(roomId).doc(message.id).update(<String, dynamic>{
-      'reactions': next,
-      'updatedAt': FieldValue.serverTimestamp(),
+    final target = _messagesRef(roomId).doc(message.id);
+    // Re-read in a transaction so a concurrent reaction is never overwritten.
+    await _db.runTransaction((tx) async {
+      final snapshot = await tx.get(target);
+      final data = snapshot.data();
+      if (data == null || data['deleted'] == true) {
+        throw StateError('Message is unavailable.');
+      }
+      final next = Map<String, dynamic>.from(data['reactions'] as Map? ?? {});
+      final users = List<String>.from(next[emoji] as List? ?? []);
+      if (!users.remove(u.uid)) users.add(u.uid);
+      if (users.isEmpty) {
+        next.remove(emoji);
+      } else {
+        next[emoji] = users;
+      }
+      tx.update(target, {'reactions': next, 'updatedAt': FieldValue.serverTimestamp()});
     });
   }
 

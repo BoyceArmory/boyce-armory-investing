@@ -261,17 +261,17 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final bool isAdmin = ref.read(isAdminProvider);
 
     setState(() => _sending = true);
-    _composer.clear();
     try {
       // Block non-admins in admin-only rooms (defense-in-depth — the
       // composer is already hidden but a fast double-tap could still race).
-      if (room.adminOnly && !isAdmin) {
+      if (!isAdmin && (room.adminOnly || ref.read(chatPrefsProvider).asData?.value.rulesAccepted != true)) {
         context.showSnack(
-          'Only admins can post in this room.',
+          'Posting is unavailable. Check room access and accept the chat rules.',
           isError: true,
         );
         return;
       }
+      _composer.clear();
       // Snapshot mentions BEFORE clearing. The picker state lives across
       // sends so we have to copy out before resetting.
       final mentionedUids =
@@ -300,7 +300,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         await _broadcastIfBroadcastRoom(room: room, result: sent);
       }
     } catch (e) {
-      if (mounted) context.showSnack('Send failed: $e', isError: true);
+      if (mounted) {
+        if (_composer.text.isEmpty) _composer.text = text;
+        context.showSnack('Send failed: $e', isError: true);
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -351,9 +354,9 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
 
     setState(() => _uploading = true);
     try {
-      if (room.adminOnly && !isAdmin) {
+      if (!isAdmin && (room.adminOnly || ref.read(chatPrefsProvider).asData?.value.rulesAccepted != true)) {
         context.showSnack(
-          'Only admins can post in this room.',
+          'Posting is unavailable. Check room access and accept the chat rules.',
           isError: true,
         );
         return;
@@ -859,8 +862,12 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ChatRoomDef? room = _resolveRoom();
-    final String title = room?.title ?? 'Chat';
+    final ChatRoomDef? room = ref.watch(chatRoomByIdProvider(widget.roomId));
+    if (room == null) {
+      return Scaffold(appBar: AppBar(title: const Text('Chat')),
+        body: const Center(child: Text('This room is unavailable.')));
+    }
+    final String title = room.title;
 
     // Sep 2026: ADMIN BUYS is premium-only (see firestore.rules
     // isPremium()). Gate before ever subscribing to chatMessagesProvider so
@@ -902,7 +909,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     // Rooms people can post in need the one-time rules agreement.
     // Admins write the rules, so they are not asked to agree to them.
     final bool needsRules =
-        !(room?.adminOnly ?? false) && !ref.watch(isAdminProvider);
+        !room.adminOnly && !ref.watch(isAdminProvider);
     if (prefs != null && needsRules && !prefs.rulesAccepted) {
       WidgetsBinding.instance
           .addPostFrameCallback((_) => _maybeShowRules(prefs));
@@ -996,8 +1003,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           // Hide composer entirely when the room is admin-only and the
           // current user isn't an admin. Replace with a small read-only
           // info banner so users understand why they can't post.
-          if ((room?.adminOnly ?? false) && !ref.watch(isAdminProvider))
+          if (room.adminOnly && !ref.watch(isAdminProvider))
             const _ReadOnlyBanner()
+          else if (needsRules && prefs?.rulesAccepted != true)
+            const Padding(padding: EdgeInsets.all(16), child: Text('Accept the chat rules before posting.'))
           else ...[
             // @mention typeahead — listens to the composer and renders
             // candidates above the input when the user types @<query>.
@@ -1011,7 +1020,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
             _Composer(
               controller: _composer,
               focusNode: _composerFocus,
-              allowImages: room?.allowImages ?? true,
+              allowImages: room.allowImages,
               sending: _sending,
               uploading: _uploading,
               onSend: _sendText,
