@@ -298,6 +298,78 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Academy CMS: draft content and images stay private; published metadata
+    // is separate from private revisions. Existing premium gating is preserved.
+    function academySection(d) {
+      return d.sectionId in ['foundations', 'options', 'technicals', 'risk', 'execution']
+        && d.revision is int && d.revision > 0
+        && d.updatedAt is timestamp && d.updatedBy == uid();
+    }
+    function academyQuestion(q) {
+      return q is map
+        && q.keys().hasOnly(['prompt', 'options', 'correctIndex', 'explanation'])
+        && q.prompt is string && q.prompt.size() > 0 && q.prompt.size() <= 500
+        && q.explanation is string && q.explanation.size() > 0 && q.explanation.size() <= 600
+        && q.options is list && q.options.size() == 3
+        && q.options[0] is string && q.options[0].size() > 0 && q.options[0].size() <= 250
+        && q.options[1] is string && q.options[1].size() > 0 && q.options[1].size() <= 250
+        && q.options[2] is string && q.options[2].size() > 0 && q.options[2].size() <= 250
+        && q.correctIndex is int && q.correctIndex >= 0 && q.correctIndex <= 2;
+    }
+    function academyContent(d) {
+      return academySection(d)
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.summary is string && d.summary.size() > 0 && d.summary.size() <= 500
+        && d.body is string && d.body.size() <= 12000
+        && d.bullets is list && d.bullets.size() >= 1 && d.bullets.size() <= 12
+        && d.featured is bool && d.hasImage is bool && d.useBundledImage is bool
+        && !(d.hasImage && d.useBundledImage)
+        && d.imageTitle is string && d.imageTitle.size() <= 120
+        && d.quiz is list && (d.quiz.size() == 0 || (d.quiz.size() == 3
+          && academyQuestion(d.quiz[0]) && academyQuestion(d.quiz[1]) && academyQuestion(d.quiz[2])));
+    }
+    match /academy_drafts/{id} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['status', 'sectionId', 'revision',
+          'title', 'summary', 'body', 'bullets', 'featured', 'quiz', 'hasImage',
+          'useBundledImage', 'imageTitle', 'imageBase64', 'updatedAt', 'updatedBy'])
+        && request.resource.data.status == 'draft'
+        && academyContent(request.resource.data)
+        && request.resource.data.imageBase64 is string
+        && request.resource.data.imageBase64.size() <= 400000
+        && (request.resource.data.hasImage == (request.resource.data.imageBase64.size() > 0));
+      allow delete: if false;
+    }
+    match /academy_lessons/{id} {
+      // All docs are either published content or metadata-only hide markers.
+      allow read: if isPremiumOrAdmin();
+      allow create, update: if isAdmin() && (
+        (request.resource.data.status == 'published'
+          && request.resource.data.keys().hasOnly(['status', 'sectionId', 'revision',
+            'title', 'summary', 'body', 'bullets', 'featured', 'quiz', 'hasImage',
+            'useBundledImage', 'imageTitle', 'updatedAt', 'updatedBy'])
+          && academyContent(request.resource.data))
+        || (request.resource.data.status == 'hidden'
+          && request.resource.data.keys().hasOnly(['status', 'sectionId', 'revision', 'updatedAt', 'updatedBy'])
+          && academySection(request.resource.data))
+      );
+      allow delete: if false;
+    }
+    match /academy_images/{id} {
+      allow get: if isAdmin() || (isPremiumOrAdmin()
+        && get(/databases/$(database)/documents/academy_lessons/$(id)).data.status == 'published'
+        && get(/databases/$(database)/documents/academy_lessons/$(id)).data.hasImage == true);
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['base64'])
+        && request.resource.data.base64 is string
+        && request.resource.data.base64.size() > 0 && request.resource.data.base64.size() <= 400000
+        && getAfter(/databases/$(database)/documents/academy_lessons/$(id)).data.status == 'published'
+        && getAfter(/databases/$(database)/documents/academy_lessons/$(id)).data.hasImage == true;
+      allow delete: if isAdmin();
+    }
+
     // Deny-by-default for anything else.
     match /{document=**} {
       allow read, write: if false;

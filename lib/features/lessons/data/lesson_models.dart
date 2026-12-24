@@ -41,6 +41,8 @@ class LearnLesson extends Equatable {
     this.featured = false,
     this.imageAssetPath,
     this.imageTitle,
+    this.cloudImage = false,
+    this.cloudQuiz,
   });
 
   final String id;
@@ -51,6 +53,8 @@ class LearnLesson extends Equatable {
   final bool featured;
   final String? imageAssetPath;
   final String? imageTitle;
+  final bool cloudImage;
+  final List<LessonQuizQuestion>? cloudQuiz;
 
   @override
   List<Object?> get props => <Object?>[
@@ -62,6 +66,8 @@ class LearnLesson extends Equatable {
         featured,
         imageAssetPath,
         imageTitle,
+        cloudImage,
+        cloudQuiz,
       ];
 }
 

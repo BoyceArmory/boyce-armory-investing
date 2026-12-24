@@ -7,6 +7,7 @@ import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../providers/admin_providers.dart';
+import '../../../lessons/presentation/screens/lesson_manager_screen.dart';
 import '../widgets/alerts_tab.dart';
 import '../widgets/analytics_tab.dart';
 import '../widgets/audit_tab.dart';
@@ -58,7 +59,7 @@ class _TabEntry {
 }
 
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late TabController _tabs;
   bool _massiveEnabled = true;
   late List<_TabEntry> _visible;
@@ -66,7 +67,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
   static const List<_TabEntry> _allTabs = <_TabEntry>[
     _TabEntry(_TabSpec('Status', Icons.monitor_heart_outlined), StatusTab()),
     _TabEntry(_TabSpec('Analytics', Icons.query_stats), AnalyticsTab()),
-    _TabEntry(_TabSpec('Scanner', Icons.radar), ScannerOpsTab()),
+    _TabEntry(_TabSpec('Legacy scanner', Icons.radar), ScannerOpsTab()),
     _TabEntry(_TabSpec('Alerts', Icons.campaign_outlined), AlertsTab()),
     _TabEntry(_TabSpec('Jobs', Icons.flash_on), JobsTab()),
     _TabEntry(_TabSpec('Push', Icons.notifications_active_outlined), PushTab()),
@@ -74,7 +75,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
         massiveOnly: true),
     _TabEntry(_TabSpec('Detectors', Icons.tune), DetectorsTab(), massiveOnly: true),
     _TabEntry(_TabSpec('Cooldowns', Icons.timer_outlined), CooldownsTab()),
-    _TabEntry(_TabSpec('Learning', Icons.school_outlined), LearningTab(),
+    _TabEntry(_TabSpec('Legacy insights', Icons.school_outlined), LearningTab(),
         massiveOnly: true),
     _TabEntry(_TabSpec('Users', Icons.people_outline), UsersTab()),
     _TabEntry(_TabSpec('Trades', Icons.show_chart), TradesTab()),
@@ -146,6 +147,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
         _tabs.animateTo(next);
       }
     });
+    ref.listen<String?>(adminTabLabelProvider, (_, next) {
+      if (next == null) return;
+      final index = _visible.indexWhere((entry) => entry.spec.label == next);
+      if (index >= 0 && _tabs.index != index) _tabs.animateTo(index);
+    });
     ref.listen(systemStatusStreamProvider, (prev, next) {
       final enabled = next.valueOrNull?.massiveEnabled;
       if (enabled != null) _syncMassiveEnabled(enabled);
@@ -157,6 +163,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
         elevation: 0,
         title: const Text('Admin',
             style: TextStyle(letterSpacing: 0.8, fontWeight: FontWeight.w800)),
+        actions: [
+          if (isAdmin)
+            IconButton(
+              tooltip: 'Lesson Manager',
+              icon: const Icon(Icons.edit_note, color: AppColors.gold),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const LessonManagerScreen(),
+              )),
+            ),
+        ],
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go(RoutePaths.home),

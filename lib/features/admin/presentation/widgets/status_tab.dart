@@ -74,14 +74,14 @@ class _StatusBody extends ConsumerWidget {
   const _StatusBody({required this.status});
   final SystemStatus status;
 
-  // Tab indices on the admin dashboard. Kept in sync with
-  // admin_dashboard_screen._specs — if you reorder tabs, update these.
-  static const int _scannerTab = 1;
-  static const int _pushTab = 4;
-  static const int _backtestTab = 5;
+  static const _scannerTab = 'Legacy scanner';
+  static const _pushTab = 'Push';
+  static const _backtestTab = 'Backtest';
 
-  void _jumpTo(WidgetRef ref, int index) {
-    ref.read(adminTabIndexProvider.notifier).state = index;
+  void _jumpTo(WidgetRef ref, String label) {
+    // Reset first so repeated taps navigate after manual tab changes.
+    ref.read(adminTabLabelProvider.notifier).state = null;
+    ref.read(adminTabLabelProvider.notifier).state = label;
   }
 
   @override
@@ -115,11 +115,13 @@ class _StatusBody extends ConsumerWidget {
           child: _ScannerCard(scanner: status.scanner),
         ),
         const SizedBox(height: 12),
-        _TapToTab(
-          onTap: () => _jumpTo(ref, _backtestTab),
-          child: const _BacktestHealthCard(),
-        ),
-        const SizedBox(height: 12),
+        if (status.massiveEnabled) ...[
+          _TapToTab(
+            onTap: () => _jumpTo(ref, _backtestTab),
+            child: const _BacktestHealthCard(),
+          ),
+          const SizedBox(height: 12),
+        ],
         _ApiCard(api: status.api),
         const SizedBox(height: 12),
         _TapToTab(
@@ -829,9 +831,9 @@ class _ScannerCard extends StatelessWidget {
     });
     return _Card(
       icon: Icons.radar,
-      title: 'Scanners',
+      title: 'Legacy scanner runs',
       statusColor: anyRecent ? AppColors.bullish : AppColors.warning,
-      statusLabel: anyRecent ? 'OK' : 'STALE',
+      statusLabel: anyRecent ? 'RECENT' : 'NO RECENT RUN',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

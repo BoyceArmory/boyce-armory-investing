@@ -91,6 +91,9 @@ class _ScannerOpsTabState extends ConsumerState<ScannerOpsTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
+          const Text('Legacy detector controls — not the TradingView Day, Swing or SS webhook feeds.',
+              style: TextStyle(color: AppColors.warning, fontSize: 13)),
+          const SizedBox(height: 12),
           // ---- Kill switches ----
           _SectionCard(
             icon: Icons.power_settings_new,

@@ -122,3 +122,5 @@ Related code:
 
 - 2026-12-23 · ChatGPT (review candidate 2.7.2+36): added SS Grade six-confirmations educational lesson to Setups & Technicals, with three-question quiz and direct card shortcut within the gated SS tab. Static information only; no ticker, scoring, webhook, notification, access or production rule changes. Build 35's admin preview was confirmed on Jonathan's iPhone.
 - 2026-12-23 · ChatGPT: SS lesson candidate passed strict Flutter analysis and full suite 18/18 (new lesson coverage and shortcut navigation tests). No store build started.
+
+- 2026-12-23 · ChatGPT (review candidate 2.7.2+37): Firestore Academy CMS with private drafts, explicit publication/hiding, stable lesson IDs, cloud graphics and quizzes; admin Lesson Manager entry in Academy and Admin. Existing premium rules preserved, legacy scanner labels/shortcuts corrected, no production changes. Strict Flutter analysis clean, 25/25 tests and local emulator 48 Academy + 125 SS permission assertions passed. Physical iOS, Firebase rollout and backend rules mirror remain pending; see docs/academy-admin-rollout.md.

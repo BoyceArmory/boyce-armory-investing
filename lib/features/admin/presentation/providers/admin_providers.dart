@@ -18,6 +18,9 @@ final Provider<AdminRepository> adminRepositoryProvider =
 final StateProvider<int> adminTabIndexProvider =
     StateProvider<int>((Ref _) => 0);
 
+/// Stable tab targets for status shortcuts; indices change when legacy tabs hide.
+final adminTabLabelProvider = StateProvider<String?>((ref) => null);
+
 /// Auto-refreshing system status (30s tick). Used by the Status tab.
 final StreamProvider<SystemStatus> systemStatusStreamProvider =
     StreamProvider<SystemStatus>((Ref ref) {

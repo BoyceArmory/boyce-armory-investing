@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/routing/route_paths.dart';
+import '../../../../core/providers/auth_state_provider.dart';
+import 'lesson_manager_screen.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/animations/fade_slide_in.dart';
 import '../../../../shared/widgets/empty_state.dart';
@@ -65,6 +67,14 @@ class _LessonsScreenState extends ConsumerState<LessonsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: <Widget>[
             const SectionHeader(eyebrow: 'Education', title: 'Academy'),
+            if (ref.watch(isAdminProvider))
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const LessonManagerScreen(),
+                )),
+                icon: const Icon(Icons.edit_note),
+                label: const Text('Lesson Manager'),
+              ),
             const SizedBox(height: 14),
             FadeSlideIn(
               child: _AcademyHeaderCard(

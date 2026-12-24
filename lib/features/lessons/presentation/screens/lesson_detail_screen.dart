@@ -12,6 +12,7 @@ import '../../../../shared/buttons/primary_button.dart';
 import '../../../../shared/widgets/empty_state.dart';
 import '../../../../shared/widgets/premium_card.dart';
 import '../../data/lesson_models.dart';
+import '../../data/academy_repository.dart';
 import '../../data/lesson_progress_service.dart';
 import '../../data/lesson_quizzes.dart';
 import '../providers/lesson_providers.dart';
@@ -158,7 +159,11 @@ class _Body extends StatelessWidget {
             ),
           ),
         ),
-        if (lesson.imageAssetPath != null &&
+        if (lesson.cloudImage) ...<Widget>[
+          const SizedBox(height: 16),
+          _CloudLessonImage(lesson: lesson),
+        ],
+        if (!lesson.cloudImage && lesson.imageAssetPath != null &&
             lesson.imageAssetPath!.trim().isNotEmpty) ...<Widget>[
           const SizedBox(height: 16),
           FadeSlideIn(
@@ -303,6 +308,41 @@ class _KeyPointsCard extends StatelessWidget {
   }
 }
 
+class _CloudLessonImage extends ConsumerWidget {
+  const _CloudLessonImage({required this.lesson});
+  final LearnLesson lesson;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final image = ref.watch(academyImageProvider(lesson.id));
+    return PremiumCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if ((lesson.imageTitle ?? '').isNotEmpty)
+            Text(lesson.imageTitle!, style: Theme.of(context).textTheme.titleMedium),
+          image.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => const Text('Image unavailable.'),
+            data: (bytes) => bytes == null
+                ? const Text('Image unavailable.')
+                : GestureDetector(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: Text(lesson.imageTitle ?? lesson.title)),
+                        body: Center(child: InteractiveViewer(child: Image.memory(bytes))),
+                      ),
+                    )),
+                    child: Image.memory(bytes, width: double.infinity, fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Text('Image unavailable.')),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _LessonImageCard extends StatelessWidget {
   const _LessonImageCard({required this.lesson, required this.accent});
   final LearnLesson lesson;
@@ -430,7 +470,7 @@ class _CompletionSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bool done = ref.watch(isLessonCompletedProvider(lesson.id));
-    final List<LessonQuizQuestion>? quiz = lessonQuizzes[lesson.id];
+    final List<LessonQuizQuestion>? quiz = lesson.cloudQuiz ?? lessonQuizzes[lesson.id];
     if (quiz == null || quiz.isEmpty) {
       return PrimaryButton(
         label: done ? 'COMPLETED' : 'MARK COMPLETE',
@@ -446,7 +486,7 @@ class _CompletionSection extends ConsumerWidget {
       );
     }
     return _QuizCard(
-      key: ValueKey<String>('quiz_${lesson.id}'),
+      key: ValueKey<Object>((lesson.id, Object.hashAll(quiz))),
       questions: quiz,
       alreadyDone: done,
       onPassed: () => _markComplete(context, ref),
