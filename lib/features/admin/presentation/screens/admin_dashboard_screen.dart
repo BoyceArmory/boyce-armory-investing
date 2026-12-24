@@ -17,6 +17,7 @@ import '../widgets/detectors_tab.dart';
 import '../widgets/jobs_tab.dart';
 import '../widgets/learning_tab.dart';
 import '../widgets/live_scanner_ops_tab.dart';
+import '../../../remote_content/presentation/content_manager.dart';
 import '../widgets/push_tab.dart';
 import '../widgets/scanner_ops_tab.dart';
 import '../widgets/status_tab.dart';
@@ -67,6 +68,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen>
 
   static const List<_TabEntry> _allTabs = <_TabEntry>[
     _TabEntry(_TabSpec('Live scanner', Icons.radar), LiveScannerOpsTab()),
+    _TabEntry(_TabSpec('Content', Icons.edit_note), ContentManager()),
     _TabEntry(_TabSpec('Status', Icons.monitor_heart_outlined), StatusTab()),
     _TabEntry(_TabSpec('Analytics', Icons.query_stats), AnalyticsTab()),
     _TabEntry(_TabSpec('Legacy scanner', Icons.radar), ScannerOpsTab()),

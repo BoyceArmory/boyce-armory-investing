@@ -376,6 +376,74 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Remote member content. Fixed text-only slots, no remote UI code or URLs
+    // interpreted as links. Public publications never contain drafts or actor IDs.
+    function contentSlot(slot) {
+      return slot in ['home_banner', 'home_announcement', 'market_notice', 'faq', 'getting_started'];
+    }
+    function contentCopy(slot, d) {
+      return d.title is string && d.title.size() > 0 && d.title.size() <= 100
+        && d.body is string && d.body.size() > 0
+        && d.body.size() <= (slot == 'home_banner' ? 600 :
+            (slot in ['home_announcement', 'market_notice'] ? 1200 : 4000));
+    }
+    function contentRevision(d) {
+      return d.revision is int && d.revision > 0 && d.updatedAt == request.time;
+    }
+    function contentDraft(slot, d) {
+      return d.keys().hasAll(['status', 'title', 'body', 'revision', 'updatedAt', 'updatedBy'])
+        && d.keys().hasOnly(['status', 'title', 'body', 'revision', 'updatedAt', 'updatedBy'])
+        && d.status == 'draft' && d.updatedBy == uid() && contentRevision(d)
+        && contentCopy(slot, d);
+    }
+    function contentPublication(slot, d) {
+      return d.keys().hasAll(['status', 'revision', 'updatedAt', 'eventId'])
+        && contentRevision(d) && d.eventId is string && d.eventId.matches('^[A-Za-z0-9]{20}$')
+        && ((d.status == 'published'
+          && d.keys().hasOnly(['status', 'title', 'body', 'revision', 'updatedAt', 'eventId'])
+          && contentCopy(slot, d)
+          && getAfter(/databases/$(database)/documents/remote_content_drafts/$(slot)).data.title == d.title
+          && getAfter(/databases/$(database)/documents/remote_content_drafts/$(slot)).data.body == d.body)
+        || (d.status == 'hidden'
+          && d.keys().hasOnly(['status', 'revision', 'updatedAt', 'eventId'])));
+    }
+    function contentHasNewHistory(slot, d) {
+      return !exists(/databases/$(database)/documents/remote_content_history/$(slot)/revisions/$(d.eventId))
+        && getAfter(/databases/$(database)/documents/remote_content_history/$(slot)/revisions/$(d.eventId)).data.publication == d
+        && getAfter(/databases/$(database)/documents/remote_content_history/$(slot)/revisions/$(d.eventId)).data.actor == uid();
+    }
+    match /remote_content_drafts/{slot} {
+      allow get: if isAdmin() && contentSlot(slot);
+      allow list, delete: if false;
+      allow create: if isAdmin() && contentSlot(slot) && contentDraft(slot, request.resource.data)
+        && request.resource.data.revision == 1;
+      allow update: if isAdmin() && contentSlot(slot) && contentDraft(slot, request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1;
+    }
+    match /remote_content_publications/{slot} {
+      allow get: if isSignedIn() && contentSlot(slot);
+      allow list, delete: if false;
+      allow create: if isAdmin() && contentSlot(slot)
+        && contentPublication(slot, request.resource.data) && request.resource.data.status == 'published'
+        && request.resource.data.revision == 1 && contentHasNewHistory(slot, request.resource.data);
+      allow update: if isAdmin() && contentSlot(slot)
+        && contentPublication(slot, request.resource.data)
+        && request.resource.data.revision == resource.data.revision + 1
+        && (request.resource.data.status != 'hidden' || resource.data.status == 'published')
+        && contentHasNewHistory(slot, request.resource.data);
+    }
+    match /remote_content_history/{slot}/revisions/{eventId} {
+      allow read: if isAdmin() && contentSlot(slot);
+      allow create: if isAdmin() && contentSlot(slot)
+        && request.resource.data.keys().hasAll(['publication', 'actor'])
+        && request.resource.data.keys().hasOnly(['publication', 'actor'])
+        && request.resource.data.actor == uid()
+        && request.resource.data.publication.eventId == eventId
+        && getAfter(/databases/$(database)/documents/remote_content_publications/$(slot)).data
+          == request.resource.data.publication;
+      allow update, delete: if false;
+    }
+
     // Deny-by-default for anything else.
     match /{document=**} {
       allow read, write: if false;

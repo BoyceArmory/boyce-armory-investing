@@ -13,6 +13,8 @@ import '../../../../shared/widgets/push_permission_banner.dart';
 import '../../../../shared/widgets/screen_header.dart';
 import '../../../../shared/widgets/snooze_indicator_strip.dart';
 import '../providers/home_providers.dart';
+import '../../../remote_content/data/remote_content.dart';
+import '../../../remote_content/presentation/remote_content_card.dart';
 import '../widgets/desk_performance_card.dart';
 import '../widgets/event_timeline_card.dart';
 import '../widgets/lesson_of_day_card.dart';
@@ -96,6 +98,10 @@ class _HomeBody extends ConsumerWidget {
         // the same screen where they originally snoozed.
         const SnoozeIndicatorStrip(),
         const SizedBox(height: 12),
+
+        const RemoteContentCard(slot: ContentSlot.banner),
+        const RemoteContentCard(slot: ContentSlot.announcement),
+        const RemoteContentCard(slot: ContentSlot.market),
 
         // ---- Desk performance — MOVED to top of feed per May 2026 rework
         const FadeSlideIn(

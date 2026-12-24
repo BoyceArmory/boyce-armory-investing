@@ -18,6 +18,8 @@ import '../../../../core/services/engagement_service.dart';
 import '../../../performance/presentation/providers/performance_providers.dart';
 import '../../data/snooze_service.dart';
 import '../providers/profile_providers.dart';
+import '../../../remote_content/data/remote_content.dart';
+import '../../../remote_content/presentation/remote_content_card.dart';
 import '../widgets/avatar_uploader.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -141,6 +143,8 @@ class ProfileScreen extends ConsumerWidget {
 
               // ---- Help ----
               const _SectionLabel(text: 'Help'),
+              const RemoteContentCard(slot: ContentSlot.onboarding),
+              const RemoteContentCard(slot: ContentSlot.faq),
               _ActionCard(children: [
                 _ActionRow(
                   icon: Icons.support_agent,
