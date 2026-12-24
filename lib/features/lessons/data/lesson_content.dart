@@ -282,6 +282,25 @@ const List<LearnSection> learnSections = <LearnSection>[
     track: LearnTrack.technicals,
     lessons: <LearnLesson>[
       LearnLesson(
+        id: 'ss-six-confirmations',
+        title: 'SS Grade: The Six Confirmations',
+        summary:
+            'Understand every check on the SS scanner, why it matters, and what 6/6 actually means.',
+        featured: true,
+        bullets: <String>[
+          'MARKET ALIGNMENT — Is the broad market moving in the same direction? UP: the market benchmark is above its regular-session open. DOWN: it is below its open. The pilot normally uses SPY as the market benchmark.',
+          'EMA TREND — Exponential moving averages give more weight to recent prices. UP: the 9-period EMA is above the 21-period EMA and the stock closes above the 21 EMA. DOWN: the 9 EMA is below the 21 EMA and the stock closes below the 21 EMA. These are five-minute averages, not daily averages.',
+          'RSI MOMENTUM — The 14-period Relative Strength Index measures the balance of recent gains and losses on a 0–100 scale. UP: RSI is at least 55. DOWN: RSI is at most 45. Readings between these thresholds confirm neither direction.',
+          'RELATIVE VOLUME — Is there unusual participation? The current five-minute candle must have at least 1.5 times the average volume for the same five-minute slot across 20 prior valid observations. This check is identical for UP and DOWN. It measures activity, not direction.',
+          'SECTOR STRENGTH — Compare the stock’s percentage move from its regular-session open with its assigned sector benchmark’s move from its own open. UP: the stock is outperforming its sector. DOWN: it is underperforming. A stock can outperform even when both are falling.',
+          'OPENING RANGE — The first three five-minute candles (9:30–9:45 a.m. ET) define the session’s initial high and low. UP: a confirmed candle closes above the range high after the previous close was at or below it. DOWN: a confirmed candle closes below the range low after the previous close was at or above it. Simply staying outside the range is not a new breakout.',
+        ],
+        body:
+            'SS is an intraday research grade, not a forecast of guaranteed success. Each stock card has separate UP and DOWN checklists. A green check means the condition was met; a red cross means it was not met; a gray dash means the data is unknown or stale. The same direction must earn all six confirmations on one eligible, closed five-minute candle. The other direction must not also qualify.\n\n'
+            'Example (illustrative only): suppose a stock has UP market alignment, UP EMA trend, RSI 58, relative volume 1.7x, and stronger performance than its sector. That is 5/6. If it has not crossed the opening-range high on the current candle, it is still NO SS. If all six agree on an eligible candle, the card can show SS • UP. An equivalent six-check DOWN setup can show SS • DOWN.\n\n'
+            'The opening range must be established, benchmark data must align with the candle, and required data must be available. The display does not treat missing, delayed, conflicting, closed-session or expired signals as active SS. A read expires after ten minutes. The live pilot is for research; six confirmations are not six independent probabilities, a win rate, a price target, or a recommendation to trade.',
+      ),
+      LearnLesson(
         id: 'support-resistance',
         title: 'Support & Resistance',
         summary:

@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/auth_state_provider.dart';
+import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/ticker_logo.dart';
 import '../providers/outlook_providers.dart';
@@ -126,6 +128,8 @@ class SSGradePanel extends ConsumerWidget {
             ),
           if (snapshots.isLoading) const LinearProgressIndicator(color: AppColors.gold),
           const SizedBox(height: 10),
+          const SSConfirmationLessonCard(),
+          const SizedBox(height: 12),
           for (final symbol in ssSymbols)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -134,6 +138,41 @@ class SSGradePanel extends ConsumerWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A shortcut to the static lesson; it never reads pilot data or changes access.
+class SSConfirmationLessonCard extends StatelessWidget {
+  const SSConfirmationLessonCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      color: AppColors.graphite,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.gold),
+      ),
+      child: ListTile(
+        leading: const Icon(Icons.school_outlined, color: AppColors.gold),
+        title: const Text(
+          'Learn: The Six Confirmations',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: const Text(
+          'What each check means and how SS is graded',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        ),
+        trailing: const Icon(Icons.chevron_right, color: AppColors.gold),
+        onTap: () => context.push(
+          RoutePaths.lessonsLessonFor('technicals', 'ss-six-confirmations'),
+        ),
       ),
     );
   }

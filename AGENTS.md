@@ -119,3 +119,6 @@ Related code:
 - 2026-12-23 · ChatGPT (local, not committed): Flutter 3.50.3 / Dart 3.14.3 installed; lockfile aligned to SDK (seven transitive changes), SS lint fixed. All 14 tests pass. Strict analyze blocked by legacy Material import deprecation (111 on main, 112 on SS candidate; no errors or warnings). No release or activation pending compatibility decision.
 
 - 2026-12-23 · ChatGPT (review branch 2.7.2+35): resolved Flutter 3.50.3 Material deprecations using the official standalone material_ui 1.0.0 frozen design package, intl 0.20.3 and a targeted official legacy bridge for third-party charts. Zero strict analyzer diagnostics, 16/16 local tests including SS UI expiry and legacy chart/theme smoke. Codemagic validation-only and physical iOS checks remain pending; no production activation.
+
+- 2026-12-23 · ChatGPT (review candidate 2.7.2+36): added SS Grade six-confirmations educational lesson to Setups & Technicals, with three-question quiz and direct card shortcut within the gated SS tab. Static information only; no ticker, scoring, webhook, notification, access or production rule changes. Build 35's admin preview was confirmed on Jonathan's iPhone.
+- 2026-12-23 · ChatGPT: SS lesson candidate passed strict Flutter analysis and full suite 18/18 (new lesson coverage and shortcut navigation tests). No store build started.

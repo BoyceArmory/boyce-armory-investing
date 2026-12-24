@@ -4,6 +4,38 @@ import 'lesson_models.dart';
 
 const Map<String, List<LessonQuizQuestion>> lessonQuizzes =
     <String, List<LessonQuizQuestion>>{
+  'ss-six-confirmations': <LessonQuizQuestion>[
+    LessonQuizQuestion(
+      prompt: 'The market is above its open, EMA 9 is above EMA 21, price closes above EMA 21, and RSI is 58. Which checks are confirmed for UP?',
+      options: <String>[
+        'Market alignment, EMA trend and RSI momentum',
+        'All six checks',
+        'Relative volume and opening range only',
+      ],
+      correctIndex: 0,
+      explanation: 'These are the first three UP conditions. Relative volume, sector strength and opening-range breakout must be evaluated separately.',
+    ),
+    LessonQuizQuestion(
+      prompt: 'A stock has 1.7x relative volume and rises 0.4% from its open while its sector rises 0.8%. What does this mean for UP?',
+      options: <String>[
+        'Both checks pass',
+        'Volume passes, but sector strength does not',
+        'Neither check passes',
+      ],
+      correctIndex: 1,
+      explanation: '1.7x is above the 1.5x volume threshold. The stock is rising but is underperforming its sector, so the UP relative-strength check fails.',
+    ),
+    LessonQuizQuestion(
+      prompt: 'Five UP checks pass, but the current candle does not newly cross the opening-range high. What grade appears?',
+      options: <String>[
+        'SS UP, because five checks are enough',
+        'SS DOWN',
+        'NO SS; all six must agree on an eligible confirmed candle',
+      ],
+      correctIndex: 2,
+      explanation: 'The strict SS grade requires the opening-range breakout plus the other five checks in one direction. A stale or incomplete read cannot qualify.',
+    ),
+  ],
   'how-to-read-alerts': <LessonQuizQuestion>[
     LessonQuizQuestion(
       prompt: 'The card shows the green bull artwork. What does that tell you?',

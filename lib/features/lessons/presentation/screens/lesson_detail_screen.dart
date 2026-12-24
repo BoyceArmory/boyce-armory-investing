@@ -91,6 +91,9 @@ class _Body extends StatelessWidget {
   final LearnLesson lesson;
 
   String get _whyItMatters {
+    if (lesson.id == 'ss-six-confirmations') {
+      return 'The six checks combine market context, trend, momentum, participation, relative strength and breakout structure. A grade measures agreement, not certainty.';
+    }
     final String t = lesson.title.toLowerCase();
     if (t.contains('risk')) {
       return 'Risk management keeps one bad trade from damaging your account.';
@@ -112,13 +115,16 @@ class _Body extends StatelessWidget {
     return 'This concept directly impacts entries, exits, and trade discipline.';
   }
 
-  String get _howToUse =>
-      'Use this concept before entering a trade. Confirm the setup, check risk, '
-      'understand the alert, and avoid chasing weak entries.';
+  String get _howToUse => lesson.id == 'ss-six-confirmations'
+      ? 'Read UP and DOWN separately. Look for all six checks on the same eligible five-minute candle and verify the read is fresh. Missing data or fewer than six checks means NO SS.'
+      : 'Use this concept before entering a trade. Confirm the setup, check risk, '
+          'understand the alert, and avoid chasing weak entries.';
 
-  String get _keyTakeaway => lesson.bullets.isNotEmpty
-      ? lesson.bullets.first
-      : 'Trade with a plan, manage risk, and stay disciplined.';
+  String get _keyTakeaway => lesson.id == 'ss-six-confirmations'
+      ? '6/6 in one direction is an SS research signal, not a win probability or a trade recommendation.'
+      : lesson.bullets.isNotEmpty
+          ? lesson.bullets.first
+          : 'Trade with a plan, manage risk, and stay disciplined.';
 
   @override
   Widget build(BuildContext context) {
