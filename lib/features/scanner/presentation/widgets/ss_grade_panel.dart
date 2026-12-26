@@ -38,33 +38,47 @@ bool ssPilotEnabled(Map<String, dynamic>? data, bool isFromCache,
     bool hasPendingWrites) =>
     !isFromCache && !hasPendingWrites && data?['visibility'] == 'admin';
 
+/// Dec 26 2026: only server-confirmed snapshots change the answer. Cached or
+/// pending-write snapshots (Firestore re-syncs on a flaky connection every
+/// few seconds) used to map to false, which hid the SS tab and reset the
+/// Scanner to Day. Now they are skipped and the last confirmed value stays.
+/// The tab still needs a fresh server snapshot before it first appears.
+/// Each event is (data, isFromCache, hasPendingWrites).
+Stream<bool> ssConfirmedVisibility(
+        Stream<(Map<String, dynamic>?, bool, bool)> snapshots) =>
+    snapshots
+        .where((s) => !s.$2 && !s.$3)
+        .map((s) => ssPilotEnabled(s.$1, false, false))
+        .distinct();
+
 final ssPilotEnabledProvider = StreamProvider.autoDispose<bool>((ref) {
   if (!ref.watch(isAdminProvider) ||
       ref.watch(currentFirebaseUserProvider) == null) {
     return Stream<bool>.value(false);
   }
-  return FirebaseFirestore.instance
+  return ssConfirmedVisibility(FirebaseFirestore.instance
       .collection('system_config')
       .doc('ss_grade')
       .snapshots(includeMetadataChanges: true)
-      .map((doc) => ssPilotEnabled(
-          doc.data(), doc.metadata.isFromCache, doc.metadata.hasPendingWrites));
+      .map((doc) => (doc.data(), doc.metadata.isFromCache, doc.metadata.hasPendingWrites)));
 });
 
 final canSeeSSProvider = Provider.autoDispose<bool>((ref) {
   return ref.watch(isAdminProvider) &&
       ref.watch(currentFirebaseUserProvider) != null &&
-      ref.watch(ssPilotEnabledProvider).asData?.value == true;
+      ref.watch(ssPilotEnabledProvider).valueOrNull == true;
 });
 final ssChecklistsProvider =
     StreamProvider.autoDispose<Map<String, Map<String, dynamic>>>((ref) {
   if (!ref.watch(canSeeSSProvider)) return Stream<Map<String, Map<String, dynamic>>>.value({});
   return FirebaseFirestore.instance.collection('ss_grade_checklists')
       .snapshots(includeMetadataChanges: true)
+      // Skip cached snapshots instead of emptying the panel on every re-sync;
+      // the last server data stays until fresh server data replaces it.
+      .where((s) => !s.metadata.isFromCache)
       .map((s) => <String, Map<String, dynamic>>{
-            if (!s.metadata.isFromCache)
-              for (final doc in s.docs)
-                if (ssSymbols.contains(doc.id)) doc.id: doc.data(),
+            for (final doc in s.docs)
+              if (ssSymbols.contains(doc.id)) doc.id: doc.data(),
           });
 });
 

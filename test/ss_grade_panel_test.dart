@@ -72,6 +72,26 @@ void main() {
     expect(find.text('UP\n—'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  test('SS tab stays put through cache and pending-write re-syncs', () async {
+    const admin = {'visibility': 'admin'};
+    final out = await ssConfirmedVisibility(Stream.fromIterable([
+      (admin, true, false), // cached first: not shown yet
+      (admin, false, false), // server confirms: shown
+      (admin, true, false), // re-sync from cache: ignored
+      (admin, false, true), // pending write: ignored
+      (admin, false, false), // server again: no duplicate event
+      (<String, dynamic>{'visibility': 'public'}, false, false), // really turned off
+      (admin, true, false), // cached admin after that: still hidden
+    ])).toList();
+    expect(out, [true, false]);
+  });
+  test('SS tab never appears from cached data alone', () async {
+    final out = await ssConfirmedVisibility(Stream.fromIterable([
+      (<String, dynamic>{'visibility': 'admin'}, true, false),
+      (<String, dynamic>{'visibility': 'admin'}, false, true),
+    ])).toList();
+    expect(out, isEmpty);
+  });
   test('twenty permanent pilot symbols', () {
     expect(ssSymbols, ['AAPL', 'AVGO', 'COHR', 'MSFT', 'NVDA', 'PLTR', 'TSLA', 'AMD', 'AMZN', 'META', 'NFLX', 'GOOGL', 'JPM', 'XOM', 'CAT', 'V', 'HD', 'UNH', 'UBER', 'COIN']);
   });

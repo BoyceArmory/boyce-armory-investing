@@ -33,7 +33,9 @@ class ScannerScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final showSS = ref.watch(canSeeSSProvider);
-    return _ScannerContent(key: ValueKey(showSS), showSS: showSS);
+    // No key on showSS: a key change throws the whole screen away and the
+    // user lands back on Day. _ScannerContentState rebuilds only its tabs.
+    return _ScannerContent(showSS: showSS);
   }
 }
 
@@ -45,22 +47,45 @@ class _ScannerContent extends ConsumerStatefulWidget {
   ConsumerState<_ScannerContent> createState() => _ScannerContentState();
 }
 
-class _ScannerContentState extends ConsumerState<_ScannerContent> with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
+class _ScannerContentState extends ConsumerState<_ScannerContent> with TickerProviderStateMixin {
+  late TabController _tabs;
   _Filter _filter = _Filter.all;
   bool _compact = false;
 
   static const List<TrendMode> _modes = <TrendMode>[TrendMode.day, TrendMode.swing];
-  late final List<String> _labels;
+  late List<String> _labels;
+
+  static List<String> _labelsFor(bool showSS) =>
+      showSS ? const ['Day', 'Swing', 'SS'] : const ['Day', 'Swing'];
+
+  void _onTab() {
+    if (mounted) setState(() {});
+  }
+
+  TabController _controller(int length, int index) =>
+      TabController(length: length, vsync: this, initialIndex: index.clamp(0, length - 1))
+        ..addListener(_onTab);
 
   @override
   void initState() {
     super.initState();
-    _labels = widget.showSS ? const ['Day', 'Swing', 'SS'] : const ['Day', 'Swing'];
-    _tabs = TabController(length: _labels.length, vsync: this);
-    _tabs.addListener(() {
-      if (mounted) setState(() {});
-    });
+    _labels = _labelsFor(widget.showSS);
+    _tabs = _controller(_labels.length, 0);
+  }
+
+  /// SS visibility changed (admin setting turned on or off): swap the tab
+  /// controller but keep the user on the tab they were on. If SS itself was
+  /// removed, fall back to Day.
+  @override
+  void didUpdateWidget(covariant _ScannerContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.showSS == widget.showSS) return;
+    final String current = _labels[_tabs.index];
+    final TabController old = _tabs;
+    _labels = _labelsFor(widget.showSS);
+    _tabs = _controller(_labels.length, _labels.indexOf(current));
+    old.removeListener(_onTab);
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
   }
 
   @override
